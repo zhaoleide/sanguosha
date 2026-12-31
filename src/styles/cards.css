@@ -1,0 +1,90 @@
+.playing-card {
+  --ink-color: #813624;
+  position: relative;
+  isolation: isolate;
+  width: var(--card,114px);
+  flex: 0 0 var(--card,114px);
+  aspect-ratio: 7 / 10;
+  container-type: inline-size;
+  color: #31251e;
+  transition: transform .18s ease,filter .18s;
+}
+.playing-card.trick { --ink-color: #0d5e58 }
+.playing-card.delayed_trick { --ink-color: #624887 }
+.playing-card.equip { --ink-color: #725016 }
+.playing-card[data-element=fire] .card-title { color: #9c3017 }
+.playing-card[data-element=thunder] .card-title { color: #4a2c78 }
+.card-paper {
+  display: block; width: 100%; height: 100%; position: relative; overflow: hidden; border-radius: 6cqw;
+  background: radial-gradient(ellipse at 45% 38%, #fffcf4 6%,#f9edcf 73%,#d5ad71);
+  border: 1px solid #fee6a9; color: #281e17;
+  box-shadow: 0 3px 9px #03080ea8, inset 0 0 0 1px #886638, inset 0 0 0 3px #fff2c9, inset 0 0 0 4px #845b2d6b;
+  font-family: var(--serif); line-height: 1;
+}
+.card-paper::after { content: ""; position: absolute; inset: 3cqw; border: 1px solid #81572875; border-radius: 3.5cqw; pointer-events: none }
+.rank { position: absolute; left: 5%; top: 4%; width: 24%; display: grid; font: bold 19cqw/.97 Georgia,serif; text-align: center; z-index: 1; text-shadow: 0 0 3px #fff8da }
+.rank i { font: 21cqw/.93 'Times New Roman',serif }
+.red { color: #b11d19 }
+.card-category {
+  position: absolute; left: 32%; top: 5%; padding: 1px .36em; z-index: 1; font: bold 11cqw/1.3 var(--serif);
+  letter-spacing: .06em; border-radius: 2px 6px; background: var(--ink-color); color: #fff5e1;
+  box-shadow: inset 0 0 0 1px #fff0be88,0 1px 2px #32200842;
+}
+.card-art { display: block; width: 100%; aspect-ratio: 1; flex-shrink: 0; background-repeat: no-repeat; clip-path: inset(1.5%); mix-blend-mode: multiply }
+.card-paper .card-art {
+  position: absolute; right: -9%; top: 14%; width: 103%;
+  mask-image: radial-gradient(ellipse at 54% 53%,#000 41%,#000e 55%, transparent 73%);
+}
+.card-title {
+  position: absolute; left: 4%; top: 33%; width: 27%; writing-mode: vertical-rl;
+  display: flex; align-items: center; white-space: nowrap; font: 400 23cqw/1 var(--brush); color: #24170e;
+  text-shadow: 1px 1px 1px #fff2ce,0 0 3px #fffbed,0 0 6px #fffaed;
+  background: linear-gradient(90deg,transparent,#fcf2dd 38%,#fcf2ddbd 70%,transparent);
+}
+.card-title.length-1 { font-size: 36cqw; top: 39%; left: 6% }
+.card-title.length-2 { font-size: 29cqw; top: 35% }
+.card-title.length-4 { font-size: 18.4cqw; top: 31% }
+.card-title.length-5 { font-size: 14.8cqw; top: 31% }
+.card-purpose,.conversion {
+  position: absolute; bottom: 4.3%; left: 4.5%; right: 4.5%; border-radius: 1px 1px 4px 4px;
+  color: #fff6dc; background: linear-gradient(100deg,#28120d52,transparent 55%,#28120d4d),var(--ink-color);
+  white-space: nowrap; font: 600 11.5cqw/1.6 var(--font); text-align: center; overflow: hidden;
+}
+.card-purpose[data-long=true] { font-size: 9.5cqw; line-height: 1.94 }
+.conversion,.playing-card[data-converted=true] .card-purpose {
+  color: #ffe6a4; background: linear-gradient(105deg,#122e32,#195752,#0f272d);
+}
+.conversion { box-shadow: inset 0 0 0 1px #ffdc76 }
+.card-info { position: absolute; top: 1px; right: 2px; width: 28%; height: 20%; border-radius: 50%; color: #623e1a; z-index: 1; font-size: 13cqw }
+.card-info svg { stroke-width: 2 }
+.card-info:hover { background: #b5925350 }
+.hand .playing-card[data-disabled=true] .card-paper { filter: saturate(.56) brightness(.82) }
+.hand .playing-card[data-disabled=true] .card-info { color: #382109 }
+.playing-card[data-selected=true], .playing-card:has(:focus-visible) { transform: translateY(-11%); z-index: 2 }
+.playing-card[data-selected=true] .card-paper { box-shadow: 0 0 0 2px #fff5ae,0 0 0 4px #bd7a21, 0 0 19px #ebbd58d9, inset 0 0 0 2px #a2793f }
+.playing-card[data-selected=true]::after { position: absolute; content: "✓"; color: #ffefbb; top: -8px; left: 40%; display: grid; place-items: center; width: 22%; aspect-ratio: 1; border: 1px solid #f6cf6b; background: #1f6e61; font-size: 14cqw; line-height: 1; border-radius: 50%; pointer-events: none }
+@media(hover:hover) {
+  .hand .playing-card:hover { transform: translateY(-8%); z-index: 3 }
+  .hand .playing-card:hover .card-paper { filter: none }
+  .hand .playing-card[data-selected=true]:hover { transform: translateY(-12%) }
+}
+
+.hand .playing-card[data-selected=true] .card-paper::before,.cast.in-flight::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background: linear-gradient(108deg,transparent 33%,#fff9c993 47%,#fffef2ab 49%,transparent 62%) 100% 0/300% 100% no-repeat;
+  animation: gloss calc(.48s * var(--tempo)) both ease-out;
+}
+@keyframes gloss { to { background-position-x: 0 } }
+.cast { position: relative; transform-style: preserve-3d }
+.cast > .playing-card, .cast-reverse { backface-visibility: hidden }
+.cast-reverse,.flying-card {
+  background: #082128 url("/assets/fx/back.webp") 50% 50%/cover; border-radius: 6%;
+  box-shadow: 0 4px 15px #06111a99,0 0 0 1px #f8dc97;
+}
+.cast-reverse { position: absolute; inset: 0; transform: rotateY(180deg) }
+.cast.in-flight { pointer-events: none }
+.cast.in-flight::after { border-radius: 6%; animation-duration: calc(.31s * var(--tempo)); backface-visibility: hidden }
+.flying-card {
+  position: absolute; pointer-events: none; z-index: 5; aspect-ratio: 7/10;
+  width: clamp(29px,min(5vw,8dvh),86px); translate: -50% -50%;
+}

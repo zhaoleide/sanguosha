@@ -1,0 +1,558 @@
+export type Faction = 'wei' | 'shu' | 'wu' | 'qun';
+
+export type RoleId = 'monarch' | 'loyalist' | 'rebel' | 'renegade';
+
+export type Suit = 'spade' | 'heart' | 'club' | 'diamond';
+
+export type CardCategory = 'basic' | 'trick' | 'delayed_trick' | 'equip';
+
+export type EquipSlot = 'weapon' | 'armor' | 'plusHorse' | 'minusHorse';
+
+export type DamageElement = 'normal' | 'fire' | 'thunder';
+
+export type CardName =
+  // Basic
+  | 'sha'
+  | 'fire_sha'
+  | 'thunder_sha'
+  | 'shan'
+  | 'tao'
+  | 'jiu'
+  // Non-delayed tricks
+  | 'wuzhong'
+  | 'guohe'
+  | 'shunshou'
+  | 'juedou'
+  | 'nanman'
+  | 'wanjian'
+  | 'taoyuan'
+  | 'wuxie'
+  // Delayed tricks
+  | 'lebusishu'
+  | 'bingliang'
+  // Weapons
+  | 'zhuge_crossbow'
+  | 'qinggang_sword'
+  | 'guding_blade'
+  | 'green_dragon_blade'
+  | 'kylin_bow'
+  // Armors
+  | 'eight_trigrams'
+  | 'renwang_shield'
+  | 'silver_lion'
+  // Mounts
+  | 'jueying'
+  | 'dilu'
+  | 'chitu'
+  | 'zixing';
+
+export interface CardInstance {
+  id: string;
+  name: CardName;
+  suit: Suit;
+  rank: number; // 1..13
+  /** Set temporarily when Da Qiao plays a Diamond card as Lebusishu into Judge Zone */
+  asDelayedTrick?: 'lebusishu' | 'bingliang';
+}
+
+export interface CardMetadata {
+  name: CardName;
+  title: string;
+  category: CardCategory;
+  equipSlot?: EquipSlot;
+  weaponRange?: number;
+  element?: DamageElement;
+  description: string;
+  accentColor: string;
+  glyph: string;
+}
+
+export type HeroId =
+  // Wei (5: 2M 3F)
+  | 'caocao'
+  | 'guojia'
+  | 'zhenji'
+  | 'wangyi'
+  | 'zhangchunhua'
+  // Shu (5: 2M 3F)
+  | 'zhaoyun'
+  | 'zhugeliang'
+  | 'huangyueying'
+  | 'zhurong'
+  | 'guanyinping'
+  // Wu (5: 2M 3F)
+  | 'sunshangxiang'
+  | 'zhouyu'
+  | 'sunquan'
+  | 'daqiao'
+  | 'xiaoqiao'
+  // Qun (5: 2M 3F)
+  | 'lubu'
+  | 'diaochan'
+  | 'huatuo'
+  | 'caiwenji'
+  | 'lvlingqi';
+
+export type ActiveSkillId =
+  | 'jieyin'
+  | 'fanjian'
+  | 'lijian'
+  | 'zhiheng'
+  | 'qingnang'
+  | 'xueji';
+
+export interface HeroSkillDef {
+  id: string;
+  name: string;
+  tag?: '锁定技' | '主公技' | '主动技' | '转化技';
+  description: string;
+  quote: string;
+}
+
+export interface HeroDef {
+  id: HeroId;
+  name: string;
+  epithet: string;
+  faction: Faction;
+  maxHp: number;
+  gender: 'male' | 'female';
+  portrait: string;
+  accent: string;
+  skills: HeroSkillDef[];
+}
+
+export interface EquipmentZone {
+  weapon: CardInstance | null;
+  armor: CardInstance | null;
+  plusHorse: CardInstance | null;
+  minusHorse: CardInstance | null;
+}
+
+export type TurnPhase = 'prepare' | 'judge' | 'draw' | 'play' | 'discard' | 'finish';
+
+export interface PlayerState {
+  id: string;
+  seat: number;
+  isHuman: boolean;
+  role: RoleId;
+  roleRevealed: boolean;
+  guessedRole?: RoleId | 'unknown';
+  heroId: HeroId;
+  hp: number;
+  maxHp: number;
+  alive: boolean;
+  /** True if killed Cai Wenji and suffered Duanchang (loses all hero skills) */
+  skillsLost: boolean;
+  hand: CardInstance[];
+  equips: EquipmentZone;
+  judges: CardInstance[];
+  // Per-turn flags
+  shaUsedCount: number;
+  extraShaAllowance: number;
+  unlimitedRangeThisTurn: boolean;
+  guowuTriggeredThisTurn: boolean;
+  jiuActive: boolean;
+  jiuUsedThisTurn: boolean;
+  jieyinUsed: boolean;
+  fanjianUsed: boolean;
+  lijianUsed: boolean;
+  zhihengUsed: boolean;
+  qingnangUsed: boolean;
+  xuejiUsed: boolean;
+  longdanDrawsThisTurn: number;
+  skipDrawPhase: boolean;
+  skipPlayPhase: boolean;
+  monarchHostility: number;
+}
+
+export type ResolutionFrame =
+  | {
+      type: 'TURN_FLOW';
+      playerId: string;
+      phase: TurnPhase;
+    }
+  | {
+      type: 'ASK_WUXIE';
+      trickCard: CardInstance;
+      trickName: CardName;
+      sourceId: string;
+      targetId: string;
+      currentlyNegated: boolean;
+      askOrder: string[];
+      cursor: number;
+      onResolvedFrame: ResolutionFrame;
+    }
+  | {
+      type: 'RESOLVE_SINGLE_TRICK';
+      trickCard: CardInstance;
+      trickName: 'wuzhong' | 'guohe' | 'shunshou' | 'juedou';
+      sourceId: string;
+      targetId: string;
+    }
+  | {
+      type: 'RESOLVE_DELAYED_JUDGE';
+      playerId: string;
+      trickCard: CardInstance;
+    }
+  | {
+      type: 'RESOLVE_SHA';
+      sourceId: string;
+      targetId: string;
+      shaCard: CardInstance;
+      virtualName: CardName;
+      element: DamageElement;
+      damageAmount: number;
+      shansNeeded: number;
+      shansProvided: number;
+      ignoreArmor: boolean;
+      triedLiuli: boolean;
+      triedEightTrigrams: boolean;
+      triedHujia: boolean;
+      hujiaCandidates: string[];
+    }
+  | {
+      type: 'RESOLVE_AOE';
+      trickCard: CardInstance;
+      trickName: 'nanman' | 'wanjian' | 'taoyuan';
+      sourceId: string;
+      targets: string[];
+      cursor: number;
+    }
+  | {
+      type: 'RESOLVE_AOE_STEP';
+      triedEightTrigrams: boolean;
+      triedHujia: boolean;
+      hujiaCandidates: string[];
+      trickCard: CardInstance;
+      trickName: 'nanman' | 'wanjian' | 'taoyuan';
+      sourceId: string;
+      targetId: string;
+    }
+  | {
+      type: 'RESOLVE_JUEDOU_STEP';
+      sourceId: string;
+      targetId: string;
+      responderId: string;
+      otherId: string;
+      shasNeeded: number;
+      shasProvided: number;
+      trickCard?: CardInstance;
+    }
+  | {
+      type: 'RESOLVE_DAMAGE';
+      sourceId: string | null;
+      targetId: string;
+      amount: number;
+      element: DamageElement;
+      causeCard?: CardInstance;
+      isShaHit?: boolean;
+      ignoreArmor?: boolean;
+      isHpLoss?: boolean;
+      triedTianxiang?: boolean;
+      tianxiangBonusDraw?: boolean;
+      xuejiBonusDraw?: boolean;
+    }
+  | {
+      type: 'AFTER_DAMAGE_TRIGGERS';
+      sourceId: string | null;
+      targetId: string;
+      amount: number;
+      causeCard?: CardInstance;
+      isShaHit?: boolean;
+      step: 'kylin' | 'lieren' | 'jianxiong' | 'zhenlie' | 'beige' | 'yiji';
+      yijiRemainingPoints: number;
+    }
+  | {
+      type: 'DYING_RESCUE';
+      dyingPlayerId: string;
+      tianxiangBonusDraw?: boolean;
+      killerId: string | null;
+      askOrder: string[];
+      cursor: number;
+    }
+  | {
+      type: 'GUANXING_PROMPT';
+      playerId: string;
+      cards: CardInstance[];
+    }
+  | {
+      type: 'YIJI_DISTRIBUTE';
+      playerId: string;
+      remainingGive: number;
+    }
+  | {
+      type: 'FANJIAN_GUESS';
+      sourceId: string;
+      targetId: string;
+      cardId: string;
+    }
+  | {
+      type: 'ZONE_PICK';
+      actorId: string;
+      targetId: string;
+      mode: 'discard' | 'steal' | 'discard_horse';
+      reasonTitle: string;
+    }
+  | {
+      type: 'GREEN_DRAGON_CHASE';
+      sourceId: string;
+      targetId: string;
+    }
+  | {
+      type: 'LIULI_ASK';
+      daqiaoId: string;
+      attackerId: string;
+      validRedirectTargets: string[];
+    }
+  | {
+      type: 'TIANXIANG_ASK';
+      xiaoqiaoId: string;
+      sourceId: string | null;
+      amount: number;
+      element: DamageElement;
+      causeCard?: CardInstance;
+    };
+
+export type GamePrompt =
+  | {
+      type: 'PLAY_PHASE';
+      playerId: string;
+    }
+  | {
+      type: 'DISCARD_CARDS';
+      playerId: string;
+      count: number;
+      promptText: string;
+    }
+  | {
+      type: 'ASK_RESPONSE_CARD';
+      playerId: string;
+      needed: 'shan' | 'sha' | 'tao_or_jiu' | 'tao' | 'wuxie';
+      sourceId?: string;
+      targetId?: string;
+      allowEightTrigrams?: boolean;
+      allowHujia?: boolean;
+      promptText: string;
+    }
+  | {
+      type: 'PICK_TARGET_CARD';
+      playerId: string;
+      targetId: string;
+      options: Array<{
+        zone: 'hand' | 'equip' | 'judge';
+        cardId: string;
+        label: string;
+        slot?: EquipSlot;
+      }>;
+      promptText: string;
+    }
+  | {
+      type: 'GUANXING_ARRANGE';
+      playerId: string;
+      cards: CardInstance[];
+      promptText: string;
+    }
+  | {
+      type: 'FANJIAN_PICK_SUIT';
+      playerId: string;
+      sourceId: string;
+      promptText: string;
+    }
+  | {
+      type: 'YIJI_GIVE';
+      playerId: string;
+      maxCards: number;
+      promptText: string;
+    }
+  | {
+      type: 'ASK_REDIRECT';
+      playerId: string;
+      skillId: 'liuli' | 'tianxiang';
+      validTargetIds: string[];
+      validCardIds: string[];
+      promptText: string;
+    };
+
+export type GameAction =
+  | {
+      type: 'USE_CARD';
+      playerId: string;
+      cardId: string;
+      targetIds?: string[];
+      asCardName?: CardName;
+    }
+  | {
+      type: 'USE_SKILL';
+      playerId: string;
+      skillId: ActiveSkillId;
+      cardIds: string[];
+      targetIds: string[];
+    }
+  | {
+      type: 'END_PLAY_PHASE';
+      playerId: string;
+    }
+  | {
+      type: 'RESPOND_CARD';
+      playerId: string;
+      cardId: string | null;
+      useEightTrigrams?: boolean;
+      useHujia?: boolean;
+    }
+  | {
+      type: 'SUBMIT_DISCARD';
+      playerId: string;
+      cardIds: string[];
+    }
+  | {
+      type: 'SUBMIT_TARGET_CARD';
+      playerId: string;
+      zone: 'hand' | 'equip' | 'judge';
+      cardId: string;
+    }
+  | {
+      type: 'SUBMIT_GUANXING';
+      playerId: string;
+      topCardIds: string[];
+      bottomCardIds: string[];
+    }
+  | {
+      type: 'SUBMIT_FANJIAN_SUIT';
+      playerId: string;
+      suit: Suit;
+    }
+  | {
+      type: 'SUBMIT_YIJI';
+      playerId: string;
+      targetId: string | null;
+      cardIds: string[];
+    }
+  | {
+      type: 'SUBMIT_REDIRECT';
+      playerId: string;
+      cardId: string | null; // null = decline skill
+      targetId: string | null;
+    };
+
+export type VfxShotStyle =
+  | 'spear'
+  | 'slash'
+  | 'fire'
+  | 'thunder'
+  | 'trick'
+  | 'arrows'
+  | 'stampede'
+  | 'petals'
+  | 'redirect'
+  | 'gift'
+  | 'heal'
+  | 'steal'
+  | 'duel';
+
+export type GameEvent =
+  | {
+      id: string;
+      type: 'LOG';
+      text: string;
+      tone?: 'normal' | 'highlight' | 'danger' | 'heal';
+    }
+  | {
+      id: string;
+      type: 'CARD_SHOWCASE';
+      actorId: string;
+      card: CardInstance;
+      effectiveName: CardName;
+      label: string;
+      reveal?: ShowcaseItem['reveal'];
+    }
+  | {
+      id: string;
+      type: 'DEFENSE';
+      targetId: string;
+      outcome: 'dodge' | 'guard' | 'counter';
+    }
+  | {
+      id: string;
+      type: 'VFX_SHOT';
+      fromId: string;
+      toId: string;
+      style: VfxShotStyle;
+    }
+  | {
+      id: string;
+      type: 'SKILL_CUTIN';
+      actorId: string;
+      heroId: HeroId;
+      skillId: string;
+      skillName: string;
+      quote: string;
+      major: boolean;
+    }
+  | {
+      id: string;
+      type: 'DAMAGE';
+      isHpLoss: boolean;
+      sourceId: string | null;
+      targetId: string;
+      amount: number;
+      element: DamageElement;
+    }
+  | {
+      id: string;
+      type: 'HEAL';
+      targetId: string;
+      amount: number;
+    }
+  | {
+      id: string;
+      type: 'JUDGE';
+      playerId: string;
+      reason: string;
+      card: CardInstance;
+      passed: boolean;
+    }
+  | {
+      id: string;
+      type: 'DEATH';
+      playerId: string;
+      role: RoleId;
+    };
+
+export interface BattleLogEntry {
+  id: string;
+  round: number;
+  text: string;
+  tone: 'normal' | 'highlight' | 'danger' | 'heal';
+}
+
+export interface ShowcaseItem {
+  // A public reveal does not activate the printed card's effects.
+  reveal?: 'deck' | 'hand';
+  id: string;
+  actorId: string;
+  actorName: string;
+  card: CardInstance;
+  effectiveName: CardName;
+  label: string;
+}
+
+export interface GameWinner {
+  winningTeam: 'monarch_loyalist' | 'rebel' | 'renegade';
+  winnerIds: string[];
+  summary: string;
+}
+
+export interface GameState {
+  round: number;
+  turnIndex: number;
+  phase: TurnPhase;
+  players: PlayerState[];
+  drawPile: CardInstance[];
+  discardPile: CardInstance[];
+  stack: ResolutionFrame[];
+  prompt: GamePrompt | null;
+  logs: BattleLogEntry[];
+  recentShowcase: ShowcaseItem[];
+  winner: GameWinner | null;
+  eventSeq: number;
+}

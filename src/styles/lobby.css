@@ -1,0 +1,180 @@
+.world.in-lobby { background: var(--deep) }
+.world.in-lobby::before { opacity: .26 }
+.in-lobby::after { background: linear-gradient(90deg, var(--deep) 0%, transparent 45%, var(--deep) 62%, transparent 158%) }
+.lobby { display: grid; grid-template-columns: minmax(0,1fr) clamp(480px,41vw,790px); min-height: 0; position: relative }
+.portrait-stage { position: relative; min-width: 0; isolation: isolate; display: flex; align-items: end }
+.full-art { position: absolute; inset: 0 -8% 0 0; width: 108%; height: 100%; z-index: -1; overflow: hidden; background: var(--deep); mask-image: linear-gradient(90deg,#000 82%,transparent 99.8%) }
+.full-art img { position: absolute; top: 0; width: 100%; height: 92%; object-fit: cover; object-position: center 24%; animation: appear .32s ease-out }
+.full-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #03131999, transparent 26%), linear-gradient(transparent 51%,color-mix(in srgb,var(--deep) 25%, transparent) 62%, var(--deep) 90%) }
+.full-art span { position: absolute; right: 17%; top: 4%; display: flex; align-items: center; gap: 7px; z-index: 1; background: #04121787; color: #fff6d9; font-size: 13px; padding: 7px 12px; border: 1px solid #f8e7bc7d; border-radius: 3px }
+.full-art:hover span { border-color: var(--tan); color: var(--tan) }
+.signature { position: absolute; top: clamp(30px, 6vh, 72px); left: calc(var(--gutter) - 5px); display: grid; grid-template-columns: auto auto; gap: 12px 6px; align-items: start; justify-items: center; pointer-events: none; color: #fff4d4; text-shadow: 0 2px 6px #071919e3,0 0 24px #07343bb5 }
+.signature h1 { grid-column: 1; grid-row: 1 / span 2; margin-top: -5px; font-size: clamp(53px,min(6vw,10vh),108px); writing-mode: vertical-rl; line-height: 1.1; letter-spacing: 0.06em }
+.signature .faction { grid-column: 2; width: 34px; height: 43px; font-size: 24px; filter: drop-shadow(0 4px 4px #0006) }
+.signature p { writing-mode: vertical-rl; font: 600 clamp(17px,1.45vw,24px) var(--serif); letter-spacing: .26em; align-self: start; margin-top: -3px }
+.signature .life { grid-column: 1/-1; font-size: 18px; gap: 8px; padding: 6px 12px; background: linear-gradient(90deg, transparent, #071418ad 15%, #071418ad 85%,transparent) }
+.bio { z-index: 1; width: 100%; padding: 0 clamp(24px,4vw,68px) clamp(26px,5dvh,72px) var(--gutter); text-shadow: 0 1px 6px var(--deep) }
+.quote { padding: 10px 0 16px; margin-bottom: 14px; border-bottom: 1px solid var(--trim); display: flex; gap: 14px; align-items: center; font: bold clamp(19px,1.68vw,32px)/1.3 var(--title); color: var(--gold); letter-spacing: .065em }
+.quote button { border: 1px solid var(--trim); border-radius: 50%; width: 32px; height: 32px; font-size: 16px }
+.skill-list { display: grid; gap: clamp(8px,1.5vh,20px); font-size: clamp(14px,1.08vw,18px) }
+.skill-list > div { display: grid; grid-template-columns: max-content 1fr; align-items: baseline; gap: 15px }
+.skill-list dt { color: var(--gold); font: bold 1.28em/1.4 var(--title); letter-spacing: .12em; border: 1px solid var(--trim); background: linear-gradient(110deg,var(--active),transparent); padding: 1px .55em; border-radius: 2px 10px; white-space: nowrap }
+.skill-list dd { line-height: 1.65; text-align: justify }
+.skill-list dd b { font-size: .85em; color: var(--jade); font-weight: 500; margin-right: 10px }
+.muster { padding: clamp(12px,3.3dvh,46px) var(--gutter) clamp(15px,3.4dvh,48px) clamp(12px,1.7vw,36px); display: grid; min-height: 0; grid-template-rows: auto auto minmax(0,1fr) auto; row-gap: clamp(8px,1.5dvh,21px); position: relative }
+.muster-head, .muster-head button { display: flex; align-items: center }
+.muster-head { gap: 14px }
+.muster-head h2 { font-size: clamp(26px,2.25vw,41px); font-family: var(--title); letter-spacing: .11em; line-height: 1.3; color: var(--gold) }
+.muster-head > span { font-size: 13px; color: var(--muted); align-self: center }
+.muster-head button { color: var(--muted); font-size: 14px; min-height: 34px }
+.filters { display: flex; border-bottom: 1px solid var(--trim); color: var(--muted); font: bold clamp(16px,1.22vw,21px) var(--serif) }
+.filters button { flex: 1; position: relative; padding: 5px 0 9px; line-height: 1.4; border: solid transparent; border-width: 0 0 2px; letter-spacing: .08em }
+.filters button[aria-pressed=true], .filters button:hover { color: var(--gold); background: linear-gradient(transparent, var(--active)) }
+.filters button[aria-pressed=true] { border-color: currentColor }
+.filters button[aria-pressed=true]::after { content: ""; background: currentColor; width: 6px; height: 6px; transform: rotate(45deg); position: absolute; bottom: -4px }
+.roster { min-height: 0; overflow: auto; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); grid-auto-rows: clamp(84px,calc(25% - 8px),10.85vw); gap: clamp(6px,.95vh,12px) clamp(6px,.7vw,14px); align-content: start; padding: 4px; margin: -4px }
+.roster button { position: relative; isolation: isolate; background: #091b20; box-shadow: 0 3px 5px #0210147a; overflow: hidden; border-radius: 3px 12px 3px 3px; border: 1px solid var(--trim); color: #fff9e8; min-height: 0; display: block }
+.roster button::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 54%,#07131c42 64%,#041015eb 100%); box-shadow: inset 0 0 10px #1d130354; z-index: -1 }
+.roster button img { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 33%; z-index: -1; transition: transform .22s ease-out }
+.roster strong { position: absolute; bottom: 3%; left: 0; right: 0; font: bold clamp(15px,1.19vw,23px) var(--title); text-shadow: 0 1px 3px #000, 0 0 8px #000; letter-spacing: .08em }
+.roster .faction { position: absolute; left: 4px; top: -1px; height: 27px; width: 20px; font-size: 14px }
+.roster button:hover img { transform: scale(1.065) }
+.roster button:hover, .roster button[aria-pressed=true] { border-color: #ffdf99; color: var(--tan) }
+.roster button[aria-pressed=true] { box-shadow: 0 0 0 2px #e6be75, 0 0 13px #ffc84a78 }
+.roster button[aria-pressed=true]::after { box-shadow: inset 0 0 0 2px #52331579, inset 0 0 16px #ffcf68ab }
+.roster i { position: absolute; top: 0; right: 0; padding: 3px; display: flex; background: var(--tan); color: #4e300a; border-bottom-left-radius: 12px; font-size: 13px }
+.embark { display: grid; row-gap: clamp(8px,1.8dvh,22px); padding-top: clamp(8px,1.6vh,20px); border-top: 1px solid var(--trim) }
+.role-picker, .role-picker > div { display: flex; align-items: center }
+.role-label { color: var(--muted); margin-right: min(1.5vw,20px); letter-spacing: .2em }
+.role-picker > div { flex: 1; gap: 5px }
+.role-picker label { flex: 1; position: relative }
+.role-picker label span { display: block; text-align: center; line-height: clamp(32px,4.1dvh,46px); font-family: var(--serif); font-size: clamp(15px,1.1vw,18px); font-weight: 600; border: 1px solid var(--trim); border-radius: 3px; white-space: nowrap }
+.role-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+.role-picker input:checked + span { color: var(--gold); background: var(--active); border-color: var(--gold); box-shadow: inset 0 0 8px var(--active) }
+.role-picker label:hover span { border-color: var(--gold) }
+.start.gold { border-radius: 6px; font: bold clamp(20px,1.62vw,29px) var(--title); height: clamp(46px,6.4dvh,72px); letter-spacing: .2em }
+.start.gold::before, .start.gold::after { content: ""; width: 13%; height: 1px; background: linear-gradient(90deg,transparent,#805320a6); margin: 0 7px }
+.start.gold::after { transform: rotate(180deg) }
+.start.gold svg:last-child { width: .66em; fill: #705023 }
+@media(min-width: 1900px) {
+  .muster { padding-left: 0 }
+  .roster { grid-auto-rows: min(calc(25% - 10px),180px) }
+}
+@media(max-height: 760px), (max-width: 1150px) {
+  .muster { padding-top: 14px; padding-bottom: 16px; row-gap: 10px }
+  .embark { row-gap: 10px; padding-top: 12px }
+  .quote { margin-bottom: 8px; padding: 6px 0 10px }
+  .bio { padding: 0 20px 22px }
+  .skill-list { gap: 6px; font-size: 14px }
+  .muster-head h2 { font-size: 24px }
+  .filters button { padding: 3px 0 6px }
+  .roster { grid-auto-rows: max(78px,calc(25% - 6px)); gap: 7px }
+  .signature h1 { font-size: clamp(40px, min(8.5dvh,5.4vw),68px) }
+  .signature { gap: 7px; top: 5%; left: 17px }
+  .signature .faction { width: 26px; height: 33px; font-size: 18px }
+  .signature p { font-size: 16px; letter-spacing: .1em }
+}
+@media(max-width: 1090px) {
+  .lobby { grid-template-columns: minmax(0,1fr) 45vw }
+  .roster { grid-auto-rows: min(calc(25% - 6px),11vw) }
+  .full-art span { right: 15% }
+}
+@media(max-width: 950px) and (orientation: portrait), (max-width: 525px), (max-width:700px) and (min-height: 541px) {
+  .lobby { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,42%) minmax(0,1fr) }
+  .world.in-lobby { min-height: 550px }
+  .full-art { width: 100%; inset: 0; mask-image: none }
+  .full-art img { height: 86%; object-position: 50% 22% }
+  .full-art::after { background: linear-gradient(90deg, #03131990,transparent 26%),linear-gradient(transparent 42%, color-mix(in srgb, var(--deep) 55%, transparent) 61%,var(--deep) 84%) }
+  .full-art span { top: 13px; right: 14px; padding: 6px 8px; font-size: 12px }
+  .signature { top: 16px; left: 13px }
+  .signature h1 { font-size: clamp(34px, 5.1vh, 65px); line-height: 1; letter-spacing: .04em }
+  .signature .faction { width: 22px; height: 29px; font-size: 15px }
+  .signature p { font-size: 13px }
+  .signature .life { font-size: 13px; padding: 3px 10px; gap: 5px }
+  .bio { padding: 0 var(--gutter) 4px }
+  .bio .quote { display: none }
+  .skill-list { font-size: 13px; gap: 4px }
+  .skill-list > div { gap: 9px }
+  .skill-list dt { padding: 1px 5px; font-size: 15px; align-self: start }
+  .skill-list dd { line-height: 1.52 }
+  .muster { padding: 5px var(--gutter) max(10px,env(safe-area-inset-bottom)); row-gap: 7px; background: color-mix(in srgb,var(--deep) 90%,transparent) }
+  .muster-head { gap: 10px }
+  .muster-head h2 { font-size: 20px }
+  .muster-head > span, .muster-head button { font-size: 12px; min-height: auto }
+  .muster-head button { min-height: 28px }
+  .filters { font-size: 15px }
+  .roster { grid-auto-rows: max(55px, calc(25% - 4.5px)); gap: 6px }
+  .roster strong { font-size: clamp(13px,3.5vw,18px) }
+  .roster .faction { left: 1px; width: 16px; height: 21px; font-size: 11px; padding-bottom: 3px }
+  .roster i { font-size: 10px }
+  .embark { padding-top: 6px; row-gap: 8px }
+  .role-picker label span { line-height: 32px; font-size: 14px }
+  .role-label { font-size: 13px }
+  .start.gold { height: 44px }
+}
+@media (max-width: 525px) and (max-height: 785px), (max-width: 700px) and (min-height: 541px) and (max-height: 785px) {
+  .muster-head h2, .muster-head > span, .muster-head i { display: none }
+  .muster-head button { font-size: 0; height: 30px; width: 32px }
+  .muster-head button svg { width: 18px; height: 18px }
+  .muster { grid-template-columns: minmax(0,1fr) auto; grid-template-rows: auto minmax(0,1fr) auto }
+  .muster-head { grid-area: 1/2 }
+  .roster, .embark { grid-column: 1/-1 }
+  .lobby { grid-template-rows: max(228px,42%) minmax(0,1fr) }
+  .signature h1 { font-size: 30px }
+  .signature { top: 11px }
+  .skill-list { font-size: 12px }
+  .roster { grid-auto-rows: max(54px,calc(25% - 4.5px)) }
+  .embark { row-gap: 5px; padding-top: 4px }
+  .role-picker label span { line-height: 29px }
+  .start.gold { height: 40px }
+}
+@media (max-width: 370px) and (max-height: 630px) {
+  .signature { top: 8px; gap: 4px }
+  .signature h1 { font-size: 25px }
+  .signature p { font-size: 11px }
+  .signature .life { padding-block: 0 }
+  .bio { background: linear-gradient(transparent, var(--deep) 60%) }
+  .bio .skill-list dd { line-height: 1.42 }
+}
+@media (min-width:701px) and (max-height:610px), (min-width:526px) and (max-height:540px) {
+  .world.in-lobby { min-height: 320px }
+  .muster { padding: 7px 12px; row-gap: 6px }
+  .muster-head h2 { font-size: 20px }
+  .muster-head button { min-height: 26px }
+  .roster { grid-auto-rows: max(52px,calc(25% - 6px)) }
+  .roster strong { font-size: 13px }
+  .embark { row-gap: 6px; padding-top: 6px }
+  .start.gold { height: 40px; padding-block: 6px }
+  .role-picker label span { line-height: 30px; font-size: 13px }
+  .filters { font-size: 14px }
+  .bio .quote { display: none }
+  .bio { padding: 0 10px 12px }
+  .skill-list { font-size: 12px }
+}
+@media (min-width:526px) and (max-height:540px) {
+  .lobby { grid-template-columns: minmax(0,1fr) max(46vw,268px) }
+  .muster { padding: 4px 10px 6px 6px; gap: 5px; grid-template-columns: minmax(0,1fr) auto; grid-template-rows: auto minmax(0,1fr) auto }
+  .muster-head h2, .muster-head > span, .muster-head i { display: none }
+  .muster-head { grid-area: 1/2 }
+  .muster-head button { font-size: 0; width: 28px }
+  .muster-head button svg { width: 16px; height: 16px }
+  .filters button { padding: 2px }
+  .roster, .embark { grid-column: 1/-1 }
+  .roster { gap: 4px; grid-auto-rows: max(45px,calc(25% - 3px)) }
+  .roster .faction { left: 1px; width: 14px; height: 18px; font-size: 10px; padding-bottom: 2px }
+  .roster strong { font-size: 12px; letter-spacing: 0 }
+  .role-label { display: none }
+  .role-picker label span { line-height: 27px }
+  .start.gold { min-height: 33px; height: 33px; font-size: 17px }
+  .embark { padding-top: 4px; row-gap: 4px }
+  .signature { left: 8px }
+  .signature h1 { font-size: 30px }
+  .signature p, .signature .life { font-size: 12px }
+  .signature .faction { width: 20px; height: 25px; font-size: 14px }
+  .full-art span { padding: 4px 6px; font-size: 11px }
+  .skill-list { gap: 3px }
+  .skill-list dd { line-height: 1.4 }
+  .skill-list > div { gap: 6px }
+  .skill-list dt { padding: 1px 4px; font-size: 14px }
+  .bio { padding-bottom: 6px }
+}

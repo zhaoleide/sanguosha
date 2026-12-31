@@ -1,0 +1,102 @@
+.dialog {
+  color: var(--fg); background: var(--panel); width: min(94%,545px); padding: 0;
+  border: 1px solid var(--trim); border-radius: 8px;
+  max-width: calc(100vw - 18px); max-height: calc(100dvh - 36px);
+  overflow: auto; box-shadow: 0 30px 100px #0008,0 0 0 4px #05121975,0 0 0 5px var(--trim);
+  overscroll-behavior: contain;
+}
+.dialog[open] { animation: appear .16s ease-out }
+.dialog::backdrop { background: #010e18ad; backdrop-filter: blur(5px) }
+.dialog-body { padding: 0 clamp(18px,2.5vw,36px) clamp(18px,2.5vw,34px); background: linear-gradient(145deg,var(--wash),transparent 30%) }
+.dialog-title { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 0 10px; margin-bottom: 18px; border-bottom: 1px solid var(--trim); position: sticky; top: 0; background: var(--panel); z-index: 3 }
+.dialog h2 { display: flex; align-items: center; color: var(--gold); font-size: clamp(22px,2vw,32px) }
+.dialog h2::before { content: ""; width: 9px; height: 9px; flex-shrink: 0; border: 1px solid var(--gold); transform: rotate(45deg); margin: 0 12px 0 3px; box-shadow: inset 0 0 0 2px var(--panel); background: var(--gold) }
+.dialog-title[data-skill-heading] { padding-block: 5px; margin-bottom: 10px }
+.dialog-title[data-skill-heading] h2 { font: 400 clamp(31px,4vw,44px)/1 var(--brush); gap: .18em; letter-spacing: .07em }
+.dialog-title[data-skill-heading] h2::before { display: none }
+.dialog-title[data-skill-heading] i {
+  width: 1.8em; aspect-ratio: 1; background-size: 300% 300%;
+  mask-image: radial-gradient(closest-side,#000 58%,transparent);
+  animation: unfurl .5s ease-out;
+}
+@keyframes unfurl { from { opacity: 0; transform: scale(.65) rotate(-38deg) } }
+.dialog p { line-height: 1.76; margin-block: 11px }
+.dialog h3, .dialog b { color: var(--gold) }
+.dialog h3 { font-size: 20px; margin-top: 15px }
+.dialog footer { margin-top: 25px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end }
+.setting-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; gap: 5px; min-height: 52px }
+.settings .secondary { margin-top: 10px }
+.switch { width: 44px; height: 25px; border-radius: 15px; background: var(--wash); padding-inline: 3px; border: 1px solid var(--trim) }
+.switch i { background: var(--muted); width: 17px; height: 17px; border-radius: 50%; margin-right: auto }
+.switch[aria-checked=true] { background: #33756b }
+.switch[aria-checked=true] i { margin-right: 0; margin-left: auto; background: #fff0c4 }
+.switch:disabled { opacity: .45 }
+.segments { display: flex; align-items: center; gap: 4px }
+.dialog .segments button { flex: 1; font-size: 14px; padding: 7px 14px }
+.dialog.rules, .dialog.guanxing, .dialog.tribute, .dialog.verdict { width: min(94%,764px) }
+.rules .segments { margin-bottom: 16px }
+.catalog { display: grid; grid-template-columns: repeat(2,1fr); gap: 14px 22px }
+.catalog > div { display: flex; align-items: center; gap: 12px }
+.catalog .card-art { width: 74px; mix-blend-mode: normal; clip-path: inset(2% round 6px) }
+.catalog p { margin: 3px 0; font-size: 13px; line-height: 1.6; color: var(--muted) }
+.dialog.records { width: min(94%,705px) }
+.records p { display: grid; grid-template-columns: 65px auto; gap: 8px; font-size: 14px }
+.records small { font-size: 12px; color: var(--muted); line-height: 2 }
+.records .highlight { color: var(--gold) }
+.records .danger { color: var(--danger) }
+.records .heal { color: var(--jade) }
+.dialog.inspect-hero { width: min(95vw,118dvh,1230px) }
+.inspect-hero .dialog-body { padding-inline: 0 }
+.inspect-hero .dialog-title { margin: 0 20px }
+.inspect-hero img { width: 100%; max-height: min(61dvh,820px); object-fit: contain; background: var(--deep) }
+.inspect-stats { color: var(--gold); margin: 12px 20px }
+.inspect-hero .skill-list { margin: 0 20px; font-size: 14px }
+.inspect-card .dialog-body > div { display: flex; gap: 20px; align-items: center; --card: clamp(99px,27vw,158px) }
+.zones .secondary { justify-content: space-between; width: 100%; margin-top: 9px; line-height: 1.6; white-space: normal; text-align: left }
+.guess-suit .dialog-body > div { display: flex; gap: 9px }
+.guess-suit button:not(.icon-button) { flex: 1; flex-direction: column; background: #ffefd1; color: #26190c; border: 1px solid var(--gold); border-radius: 4px; padding-block: 18px; font-weight: 600 }
+.guess-suit strong { font-size: 32px; line-height: 1.12 }
+.guess-suit button:not(.icon-button):hover { transform: translateY(-4px) }
+.guanxing .dialog-body { background: radial-gradient(ellipse at 86% 0, #5f91e235, transparent 62%) }
+.guanxing .dialog-title { background: linear-gradient(90deg,var(--panel) 45%,transparent), url(/assets/heroes/zhugeliang.webp) 82% 26%/57% auto no-repeat,var(--panel); padding-block: 18px; margin: 0 -20px; padding-inline: 20px }
+.guanxing .dialog-title h2 { font-size: 33px; letter-spacing: .25em }
+.guanxing h3 { margin-top: 11px; font-size: 17px }
+.arrange-row { border-bottom: 1px solid var(--trim) }
+.choice-cards { display: flex; gap: 12px; min-height: 50px; align-items: center; padding: 22px 4px 10px; overflow-x: auto; --card: clamp(76px,14vw,112px) }
+.tribute .choice-cards { padding-bottom: 19px }
+.arrange-card > div + div { display: flex; color: var(--muted); align-items: center; justify-content: space-between; margin-top: 4px }
+.arrange-card button[aria-label$="移"] { color: var(--gold); padding: 5px; border: 1px solid var(--trim); border-radius: 4px; width: 36%; font-size: 16px }
+.arrange-card button:disabled { opacity: .3 }
+.recipients { display: flex; justify-content: center; gap: 8px; margin: 13px 0; flex-wrap: wrap }
+.recipients .secondary { padding: 4px 10px 4px 4px }
+.recipients img { width: 35px; height: 39px; border-radius: 3px; object-fit: cover }
+.verdict .dialog-title { justify-content: center }
+.verdict .dialog-title h2 { font-size: 39px; letter-spacing: .2em }
+.verdict .dialog-title h2::before { display: none }
+.verdict .dialog-body { background: linear-gradient(#625b661a,transparent) }
+.won.verdict .dialog-body { background: radial-gradient(ellipse at 50% 0,#f8ca6c24,transparent 70%) }
+.verdict p { text-align: center }
+.final-lineup { display: grid; grid-template-columns: repeat(5,1fr); gap: 10px; text-align: center }
+.final-lineup > div { display: grid; gap: 4px; color: var(--muted) }
+.final-lineup img { width: 100%; border-radius: 4px; filter: grayscale(.7) }
+.final-lineup [data-won=true] { color: var(--gold) }
+.final-lineup [data-won=true] img { filter: none; box-shadow: 0 0 0 1px var(--gold),0 0 14px #f7db893b }
+@media(max-width: 650px) {
+  .dialog { font-size: 14px; max-height: calc(100dvh - 20px) }
+  .dialog-title { padding-block: 8px; margin-bottom: 12px }
+  .dialog footer { margin-top: 14px; gap: 6px }
+  .dialog footer button, .dialog .segments button { padding: 6px 9px; font-size: 13px }
+  .catalog { grid-template-columns: 1fr }
+  .catalog .card-art { width: 64px }
+  .choice-cards { gap: 6px; padding-top: 14px }
+  .final-lineup { font-size: 12px; gap: 5px }
+  .final-lineup strong { line-height: 1.35; min-height: 30px }
+  .inspect-hero .skill-list { font-size: 13px }
+  .inspect-hero .dialog-title { margin-inline: 13px }
+  .inspect-hero h2 { font-size: 19px }
+  .inspect-card .dialog-body > div { gap: 12px }
+  .guanxing .dialog-title { margin: 0 -14px; padding-inline: 14px }
+}
+@media(max-width: 375px) {
+  .dialog .segments button { padding-inline: 6px; font-size: 12px }
+}
