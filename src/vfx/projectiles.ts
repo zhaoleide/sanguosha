@@ -1,4 +1,5 @@
 import type { VfxShotStyle } from '../engine/types';
+import { mythShot } from './mythShots';
 import { stamp } from './motifs';
 import { bolt, clamp, colors, glow, petal, stroke, type Painter, type Point } from './paint';
 import { arrival, shotDuration } from './timing';
@@ -21,6 +22,11 @@ export function shot(c: Painter, a: Point, b: Point, style: VfxShotStyle, t: num
   const tip = u * distance;
   c.globalAlpha = 1 - fade;
 
+  if (style === 'blood' || style === 'strings' || style === 'halberd' || style === 'phoenix' ||
+      style === 'abyss' || style === 'tide' || style === 'constellation' || style === 'fang') {
+    mythShot(c, style, tip, t, fade);
+    return;
+  }
   if (style === 'arrows' || style === 'stampede') {
     volley(c, style, u, fade, angle, distance);
     return;

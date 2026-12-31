@@ -1,6 +1,9 @@
+import type {Scenario} from './scenario';
+
 export type Faction = 'wei' | 'shu' | 'wu' | 'qun' | 'shen' | 'mo';
 export type DeckEdition = 'classic' | 'expanded';
 export type SeatCount = 5 | 8;
+export type Difficulty = 'casual' | 'standard' | 'expert';
 
 export type RoleId = 'monarch' | 'loyalist' | 'rebel' | 'renegade';
 
@@ -182,6 +185,29 @@ export interface EquipmentZone {
 
 export type TurnPhase = 'prepare' | 'judge' | 'draw' | 'play' | 'discard' | 'finish';
 
+export type Sky = 'wind' | 'storm' | 'mist';
+
+// Public table marks. Keep only scalar values and seat IDs here. In particular,
+// the seven stars are still private physical cards in PlayerState.stars.
+export interface MythState {
+  moon?: number;
+  moonOwner?: string;
+  moonHp?: number;
+  bloodOwner?: string;
+  preyId?: string;
+  emberOwner?: string;
+  sky?: Sky;
+  mist?: boolean;
+  puppetOwner?: string;
+  tide?: number;
+  abyssOwner?: string;
+  wingOwner?: string;
+  sleepOwner?: string;
+  rested?: boolean;
+  halberdSpent?: boolean;
+  devoured?: number;
+}
+
 export interface PlayerState {
   id: string;
   seat: number;
@@ -206,6 +232,7 @@ export interface PlayerState {
   stored: CardInstance[];
   stars: CardInstance[];
   rage: number;
+  myth: MythState;
   awakened: boolean;
   limitedUsed: boolean;
   turnUses: Record<string, boolean>;
@@ -233,6 +260,7 @@ export type TechniqueId =
   | 'anxu' | 'zenyan' | 'luanji' | 'fulei' | 'zhendu' | 'qingcheng'
   | 'fenhui' | 'duopo' | 'nilin' | 'liubi' | 'bengshan' | 'xingpan'
   | 'xingluo' | 'kuilei' | 'lingxi' | 'xuanchao' | 'chaoyang' | 'dieyu'
+  | 'qijin' | 'suoming' | 'tianzheng' | 'gaitian' | 'yichao'
   | 'wooden_ox' | 'serpent_spear';
 
 export type TechniqueAction = {
@@ -243,10 +271,12 @@ export type TechniqueAction = {
   targetIds: string[];
 };
 
+export type MythChoice = 'mirror' | 'embers' | 'strings' | 'abyss';
+
 export interface ChoicePrompt {
   type: 'CHOOSE_CARDS';
   playerId: string;
-  reason: 'wugu' | 'reveal' | 'burn' | 'duel' | 'axe' | 'ice' | 'swords';
+  reason: 'purge' | 'purgeCost' | 'wugu' | 'reveal' | 'burn' | 'duel' | 'axe' | 'ice' | 'swords' | MythChoice;
   title: string;
   promptText: string;
   cards: CardInstance[];
@@ -258,6 +288,20 @@ export interface ChoicePrompt {
 
 // These continuations carry IDs, never live player objects. An action always
 // runs on an isolated copy, including when a second prompt interrupts a trick.
+export type MythOffer = { type: 'MYTH_OFFER'; sourceId: string; targetId: string } & (
+  | { reason: 'mirror'; otherId: string }
+  | { reason: 'strings'; hit: DamageFrame }
+  | { reason: 'embers' | 'abyss' }
+);
+
+export type MythFrame =
+  | MythOffer
+  | { type: 'BLOOD_PACT'; sourceId: string; pair: string[]; refused: string[]; cursor: number }
+  | { type: 'LINK_MIRRORS'; sourceId: string; pair: string[] }
+  | { type: 'SKY_STRIKE'; sourceId: string; targetId: string; strike: number }
+  | { type: 'DRAGON_RETURN'; sourceId: string; targetId: string }
+  | { type: 'PHOENIX'; sourceId: string; targetId: string; ownerId: string };
+
 export type CampaignFrame =
   | { type: 'FEAST'; sourceId: string; trickCard: CardInstance; remaining: string[]; pool: CardInstance[] }
   | { type: 'TRICK_PART'; sourceId: string; targetId: string; victimId?: string;
@@ -273,7 +317,11 @@ export type DamageFrame = Extract<ResolutionFrame, { type: 'RESOLVE_DAMAGE' }>;
 export type ShaFrame = Extract<ResolutionFrame, { type: 'RESOLVE_SHA' }>;
 
 export type ResolutionFrame =
+  | { type:'BOSS_FORETELL'; delayed?:boolean }
+  | { type:'LAND_PURGE'; playerId:string; judgeId?:string }
+  | { type:'LAND_RELIEF'; playerId:string }
   | CampaignFrame
+  | MythFrame
   | {
       type: 'TURN_FLOW';
       playerId: string;
@@ -306,7 +354,8 @@ export type ResolutionFrame =
       type: 'RESOLVE_SHA';
       sourceId: string;
       targetId: string;
-      shaCard: CardInstance;
+      // No physical card belongs to a phoenix or dragon follow-up.
+      shaCard?: CardInstance;
       virtualName: CardName;
       element: DamageElement;
       damageAmount: number;
@@ -357,6 +406,7 @@ export type ResolutionFrame =
       element: DamageElement;
       causeCard?: CardInstance;
       isShaHit?: boolean;
+      charged?: boolean;
       ignoreArmor?: boolean;
       isHpLoss?: boolean;
       propagated?: boolean;
@@ -404,6 +454,7 @@ export type ResolutionFrame =
       actorId: string;
       targetId: string;
       mode: 'discard' | 'steal' | 'discard_horse' | 'ice';
+      fromTrick?: boolean;
       reasonTitle: string;
     }
   | {
@@ -427,6 +478,7 @@ export type ResolutionFrame =
     };
 
 export type GamePrompt =
+  | { type:'FARMER_RELIEF'; playerId:string; promptText:string }
   | ChoicePrompt
   | {
       type: 'PLAY_PHASE';
@@ -488,6 +540,7 @@ export type GamePrompt =
     };
 
 export type GameAction =
+  | { type:'ACCEPT_RELIEF'; playerId:string; benefit:'heal'|'draw' }
   | TechniqueAction
   | { type: 'CHOOSE'; playerId: string; ids: string[] }
   | {
@@ -552,6 +605,7 @@ export type GameAction =
     };
 
 export type VfxShotStyle =
+  | 'blood' | 'strings' | 'halberd' | 'phoenix' | 'abyss' | 'tide' | 'constellation' | 'fang'
   | 'spear'
   | 'slash'
   | 'fire'
@@ -594,6 +648,7 @@ export type GameEvent =
       fromId: string;
       toId: string;
       style: VfxShotStyle;
+      charged?: boolean;
     }
   | {
       id: string;
@@ -602,12 +657,14 @@ export type GameEvent =
       heroId: HeroId;
       skillId: string;
       skillName: string;
+      targetIds?: string[];
       quote: string;
       major: boolean;
     }
   | {
       id: string;
       type: 'DAMAGE';
+      charged?: boolean;
       isHpLoss: boolean;
       sourceId: string | null;
       targetId: string;
@@ -632,6 +689,7 @@ export type GameEvent =
       id: string;
       type: 'DEATH';
       playerId: string;
+      killerId?: string | null;
       role: RoleId;
     };
 
@@ -654,15 +712,22 @@ export interface ShowcaseItem {
 }
 
 export interface GameWinner {
-  winningTeam: 'monarch_loyalist' | 'rebel' | 'renegade';
+  winningTeam: 'leader' | 'alliance' | 'monarch_loyalist' | 'rebel' | 'renegade';
   winnerIds: string[];
   summary: string;
 }
 
 export interface GameState {
+  scenario?: Scenario;
+  difficulty: Difficulty;
+  /** Directed memories of public actions, indexed by recipient then actor. */
+  deeds?: Record<string, { round: number; value: number }>;
+  practice?: boolean;
   edition: DeckEdition;
   round: number;
   turnIndex: number;
+  /** Return to the seat after the sleeper when a stolen play phase ends. */
+  dreamSeat?: number;
   phase: TurnPhase;
   players: PlayerState[];
   drawPile: CardInstance[];

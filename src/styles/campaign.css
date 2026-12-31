@@ -35,6 +35,9 @@
 .dialog.campaign-picker { width: min(94vw, 820px) }
 .campaign-picker .dialog-body { --card: clamp(80px, 10vw, 110px) }
 .campaign-picker .choice-cards, .private-stars { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; padding: 10px 3px }
+.campaign-picker .choice-cards { padding-block: 18px 8px; row-gap: 20px; overflow: visible }
+.campaign-picker .choice-cards .playing-card:is([data-selected=true],:has(:focus-visible)) { transform: translateY(-6px) }
+.campaign-picker .playing-card[data-order]::after { content: attr(data-order); font-weight: bold }
 .campaign-picker .choice-cards:empty { display: none }
 .campaign-picker .select-section { margin: 14px 0 }
 .campaign-picker h3 small { font: 13px var(--font); margin-left: 8px; color: var(--muted) }

@@ -1,21 +1,30 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, FastForward, Layers, ScrollText } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
-import { CARD_META, isRedSuit } from '../engine/cards';
+import { CARD_META, isRedSuit, isShaCard } from '../engine/cards';
 import {
   canPlayMoreSha, canRespondWithCard, effectiveSuit, getDistance, getHeroName, getLegalTargetsForCard,
   getHandLimit, getPlayer, hasHero, maxTargets, playableCards, hasKongchengImmunity, isInAttackRange,
 } from '../engine/gameEngine';
-import { techniques } from '../engine/techniques';
+import { techniqueAction, techniques } from '../engine/techniques';
+import { canPassAutomatically, playForecast } from '../engine/combatGuide';
+import { useBattleControls, type DragPlay } from './useBattleControls';
 import { conversionPickers, MovePicker, selectTargets, spearResponse, techniquePicker, type Picker } from './CampaignActions';
 import { HEROES } from '../engine/heroes';
 import type { ActiveSkillId, CardInstance, CardName, GameAction, GameEvent, GameState, PlayerState } from '../engine/types';
 import { useCardMotion } from '../vfx/useCardMotion';
+import { RealmCanvas } from '../vfx/RealmCanvas';
 import { VfxCanvas } from '../vfx/VfxCanvas';
+import { skyNames, skyOwner } from '../engine/mythState';
+import { omens, weatherRules } from './MythGuide';
+import { Captions } from './VoiceShelf';
+import { sideName, raidFor } from '../engine/scenario';
+import { Mission } from './ModeInfo';
 import { HeroSeatCard } from './HeroSeatCard';
 import { PlayedCards } from './PlayedCards';
 import { PlayingCard } from './PlayingCard';
 import { TargetGuide } from './TargetGuide';
+import { selectCutin } from '../vfx/cutins';
 import { SkillCutinOverlay } from './SkillCutinOverlay';
 import type { Preferences } from './Settings';
 import { usePanel } from './Shared';
@@ -36,7 +45,9 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
   const open = usePanel();
   const hand = useRef<HTMLDivElement>(null);
   const { table, capture } = useCardMotion(state.players, events, prefs.speed, prefs.reduced || fast);
+  const [chainMode, setChainMode] = useState(false);
   function onDispatch(action: GameAction) {
+    if (action.type === 'USE_TECHNIQUE' && action.skillId === 'qijin') setChainMode(true);
     capture(action);
     dispatch(action);
   }
@@ -103,6 +114,10 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
   const isHumanPlayPhase = isHumanPrompt && prompt?.type === 'PLAY_PHASE';
 
   const available = useMemo(() => techniques(state, human), [state, human]);
+  const chain = chainMode && available.find(t => t.id === 'qijin') || undefined;
+  useEffect(() => {
+    if (chainMode && (!currentTurnPlayer.isHuman || (isHumanPlayPhase && !chain))) setChainMode(false);
+  }, [chain, chainMode, currentTurnPlayer, isHumanPlayPhase]);
   const conversions = useMemo(() => isHumanPlayPhase ? conversionPickers(state) : new Map<string, Picker>(),
     [state, isHumanPlayPhase]);
   const canToggleLongdan =
@@ -303,6 +318,7 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
       return [];
     }
 
+    if (chain && selectedHandCard) return chain.choices.filter(c => c.cards[0] === selectedHandCard).map(c => c.targets[0].id);
     if (selectedHandCard) {
       const check = getLegalTargetsForCard(
         state,
@@ -318,6 +334,7 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
     return [];
   }, [
     activeSkill,
+    chain,
     conversionAsCardName,
     human.id,
     isHumanPrompt,
@@ -459,6 +476,10 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
 
     // 4. PLAY_PHASE
     if (prompt.type === 'PLAY_PHASE') {
+      if (chain) {
+        if (chain.choices.some(c => c.cards.includes(card))) setSelectedCardId(prev => prev === card.id ? null : card.id);
+        return;
+      }
       if (activeSkill) {
         soundEngine.playCardSnap();
         if (activeSkill === 'zhiheng') {
@@ -504,6 +525,11 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
       }
 
       if (!legal.requiresTarget) {
+        if (!prefs.quickPlay && selectedCardId !== card.id) {
+          soundEngine.playCardSnap();
+          setSelectedCardId(card.id);
+          return;
+        }
         onDispatch({
           type: 'USE_CARD',
           playerId: human.id,
@@ -578,6 +604,11 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
 
     // Normal / Converted targeted card -> immediate dispatch on target click!
     if (selectedHandCard && validTargetIds.includes(targetId)) {
+      if (chain) {
+        const choice = chain.choices.find(c => c.cards.includes(selectedHandCard) && c.targets[0].id === targetId);
+        if (choice) onDispatch(techniqueAction(human, chain.id, choice));
+        return;
+      }
       onDispatch({
         type: 'USE_CARD',
         playerId: human.id,
@@ -664,6 +695,11 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
         };
       }
 
+      if (chain) {
+        const ok = chain.choices.some(c => c.cards.includes(card));
+        return { playable: ok, selected: selectedCardId === card.id, conversionHint: ok ? '七进 · 雷杀' : undefined };
+      }
+
       if (conversionMode === 'longdan') {
         const ok =
           card.name === 'shan' &&
@@ -699,14 +735,58 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
   const skillConfig = activeSkillConfigs.find(c => c.id === activeSkill);
   const playerId = human.id;
   const chooseTarget = selectedHandCard || activeSkill || (isHumanPrompt && prompt?.type === 'ASK_REDIRECT');
-  const mode = conversionMode ?? activeSkill;
+  const mode = conversionMode ?? activeSkill ?? chain?.id;
+  const straight = selectedHandCard && !chain && !validTargetIds.length && !activeSkill && isHumanPlayPhase;
   function cancel() {
+    setChainMode(false);
+    setRedirectCardId(null);
+    setRedirectTargetId(null);
+    setDiscardIds([]);
     setActiveSkill(null);
     setConversionMode(null);
     setSkillTargetIds([]);
     setSkillCardIds([]);
     setSelectedCardId(null);
   }
+  function drag(id: string): DragPlay | undefined {
+    if (!isHumanPlayPhase || activeSkill) return;
+    const card = playable.find(c => c.id === id);
+    if (!card) return;
+    if (chain) {
+      const choices = chain.choices.filter(c => c.cards.includes(card));
+      if (choices.length) return { card, targets: choices.map(c => c.targets[0].id), play: target => {
+        const choice = choices.find(c => c.targets[0].id === target);
+        return choice && techniqueAction(human, chain.id, choice);
+      } };
+      return;
+    }
+    const legal = getLegalTargetsForCard(state, playerId, card, conversionAsCardName);
+    if (!legal.playable || maxTargets(human, card, conversionAsCardName) > 1) return;
+    return { card, targets: legal.requiresTarget ? legal.validTargetIds : [], play: target => ({
+      type: 'USE_CARD', playerId, cardId: id, asCardName: conversionAsCardName,
+      targetIds: target ? [target] : undefined,
+    }) };
+  }
+  function shortcut(key: string) {
+    if (!isHumanPrompt || !prompt || state.winner || picker) return;
+    if (prompt.type === 'ASK_RESPONSE_CARD') {
+      if (prompt.needed !== (key === 'a' ? 'sha' : key === 's' ? 'shan' : '')) return;
+      // Prefer the printed card. Never spend a converted peach or wine without a click.
+      const card = playable.find(c => (prompt.needed === 'sha' ? isShaCard(c.name) : c.name === 'shan') &&
+        canRespondWithCard(human, c, prompt.needed, state).valid);
+      if (card) handleHandCardClick(card);
+    } else if (isHumanPlayPhase && !mode && !selectedHandCard) {
+      if (key === 'e') onDispatch({ type: 'END_PLAY_PHASE', playerId });
+      if (key === 'a') {
+        const sha = playable.find(c => isShaCard(c.name) && getLegalTargetsForCard(state, playerId, c).playable);
+        if (sha) handleHandCardClick(sha);
+      }
+    }
+  }
+  const marker = useBattleControls(table, {
+    state, drag, select: setSelectedCardId, dispatch: onDispatch, shortcut,
+    cancel: () => { if (isHumanPrompt || chainMode) cancel(); },
+  });
   function guidance() {
     if (!human.alive) return fast ? '正在快进至结算…' : '你已阵亡。可以旁观，或快进至结算。';
     if (!prompt) return state.winner?.summary ?? '正在结算…';
@@ -718,7 +798,10 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
       if (!redirectCardId) return name + ' · 选 1 张' + cost + '弃置' + (redirectTargetId ? '，再确认转移' : '，再选转移目标');
       return name + ' · 已选弃牌，' + (redirectTargetId ? '确认转移至' + getHeroName(getPlayer(state, redirectTargetId)) : '点击高亮角色转移');
     }
+    if (prompt.type === 'ASK_RESPONSE_CARD' && prefs.autoPass && canPassAutomatically(state)) return '无可用响应，即将自动跳过 · ' + prompt.promptText;
     if (prompt.type !== 'PLAY_PHASE') return prompt.promptText;
+    if (chain) return '七进连击 · ' + (selectedHandCard ? '选尚未攻入的目标' : '选择黑牌再攻一席') + '，可随时取消';
+    if (straight) return '再点一次或确认使用【' + CARD_META[selectedHandCard.name].title + '】';
     if (activeSkill === 'lijian') {
       const names = skillTargetIds.map(id => getHeroName(getPlayer(state, id)));
       return '离间 · 弃 1 张手牌或装备（' + skillCardIds.length + '/1）　' + (names[0] ?? '发起者') + ' → ' + (names[1] ?? '决斗目标');
@@ -749,6 +832,7 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
       <button className="secondary" onClick={() => onDispatch({ type: 'SUBMIT_REDIRECT', playerId, cardId: null, targetId: null })}>不转移</button>
     </>;
     if (prompt.type === 'PLAY_PHASE') return mode || selectedHandCard ? <>
+      {straight && <button className="gold" onClick={() => handleHandCardClick(selectedHandCard)}>确认使用</button>}
       {activeSkill && <button className="gold" disabled={!canConfirmActiveSkill} onClick={handleConfirmActiveSkill}>确认发动</button>}
       <button className="secondary" onClick={cancel}>取消选择</button>
     </> : <button className="gold" onClick={() => onDispatch({ type: 'END_PLAY_PHASE', playerId })}>结束出牌</button>;
@@ -757,7 +841,11 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
   function seat(p: PlayerState) {
     const picked = highlightedSelectedTargets.indexOf(p.id) + 1;
     const valid = validTargetIds.includes(p.id);
-    return <HeroSeatCard key={p.id} player={p} handLimit={getHandLimit(p, state)} events={events} speed={prefs.speed} reduced={prefs.reduced} fast={fast}
+    const raid=raidFor(state);
+    return <HeroSeatCard key={p.id} player={p} side={sideName(state,p)}
+      marked={!!raid && raid.broken<raid.needed && raid.targets.includes(p.id)}
+      marks={omens(state, p)} handLimit={getHandLimit(p, state)} events={events} speed={prefs.speed} reduced={prefs.reduced} fast={fast}
+      forecast={valid && selectedHandCard ? playForecast(state, p, selectedHandCard, chain ? 'thunder_sha' : conversionAsCardName) : undefined}
       targetable={valid || picked > 0} selected={picked}
       current={currentTurnPlayer.id === p.id} response={prompt?.playerId === p.id && !isHumanPlayPhase}
       distance={human.alive && p.alive ? getDistance(state, human.id, p.id) : undefined}
@@ -765,6 +853,7 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
       onTarget={() => handleSelectTarget(p.id)} onGuess={() => onCycleGuessRole(p.id)}
       onEquip={p.isHuman && activeSkill === 'lijian' ? handleEquipSlotClick : undefined} equipSelections={skillCardIds} />;
   }
+  const sky = skyOwner(state)?.myth.sky;
   const isTurn = currentTurnPlayer.isHuman;
   const latest = state.logs.at(-1);
   const skills = humanHero.skills.map(s => {
@@ -779,6 +868,7 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
     return <button key={s.id} className="skill-btn" aria-label={s.name} data-active-skill={usable} aria-pressed={mode === s.id}
       disabled={usable && !enabled || human.skillsLost || human.silenced}
       title={cfg?.hint ?? s.description} onClick={() => {
+        setChainMode(false);
         if (canOpen) {
           cancel();
           setPicker(conversion ?? techniquePicker(human, extra!));
@@ -806,19 +896,19 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
     };
   }, [playable.length]);
   const scroll = (by: number) => hand.current?.scrollBy({ left: by * hand.current.clientWidth * .73, behavior: prefs.reduced ? 'instant' : 'smooth' });
-  const majors = events.filter((e): e is Extract<GameEvent, { type: 'SKILL_CUTIN' }> =>
-    e.type === 'SKILL_CUTIN' && e.major);
-  const cutin = majors.find(e => e.actorId === prompt?.playerId) ??
-    majors.find(e => e.actorId === human.id) ?? majors[0];
+  const cutin = selectCutin(events, human.id, prompt?.playerId);
   const highlight = isHumanPrompt && prompt?.type !== 'PLAY_PHASE';
   const gear = available.filter(t => t.id === 'serpent_spear' || t.id === 'wooden_ox');
   const fan = conversions.get('fan');
-  return <main ref={table} className="battle" data-seats={state.players.length} data-speed={prefs.speed} data-rush={fast}>
+  return <main ref={table} className="battle" data-scenario={state.scenario?.kind} data-seats={state.players.length} data-weather={sky} data-dream={state.dreamSeat !== undefined} data-speed={prefs.speed} data-rush={fast}>
     <section className="arena" aria-label="牌桌">
       <div className="turn">
-        <strong>{isTurn ? '你' : getHeroName(currentTurnPlayer)}</strong><span>{phases[state.phase]}阶段</span>
+        <strong>{isTurn ? '你' : getHeroName(currentTurnPlayer)}</strong><span>{state.dreamSeat !== undefined ? '窃夜' : phases[state.phase] + '阶段'}</span>
+        {sky && <button className="sky-name" data-sky={sky} title={weatherRules[sky]}
+          onClick={() => open({ kind: 'hero', heroId: 'shen_zhugeliang' })}>{skyNames[sky]}</button>}
       </div>
       <div className="piles" title={state.edition === 'expanded' ? '扩展牌组 · 161 张' : '经典牌组 · 109 张'}><Layers size={17} />{state.drawPile.length}<small>弃 {state.discardPile.length}</small></div>
+      <Mission state={state}/>
       <div className="compass" aria-hidden="true"><i /><i /><i /><i /></div>
       {state.players.slice(1).map(seat)}
       <PlayedCards recent={state.recentShowcase} humanId={human.id}>
@@ -827,6 +917,7 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
       </PlayedCards>
       {chooseTarget && (validTargetIds.length > 0 || highlightedSelectedTargets.length > 0) &&
         <TargetGuide picked={highlightedSelectedTargets} />}
+      {prefs.captions && !fast && <Captions activeSkill={!prefs.reduced && cutin && HEROES[cutin.heroId].faction.match(/^(shen|mo)$/) ? cutin.quote : undefined} />}
       {latest && <button className={'last-log ' + latest.tone} onClick={() => open({ kind: 'log' })}>
         <ScrollText size={16} /><span>{latest.text}</span>
       </button>}
@@ -861,6 +952,8 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
       </div>
     </section>
     {picker && <MovePicker picker={picker} human={human} close={() => setPicker(null)} dispatch={onDispatch} />}
+    <div className="drag-card" ref={marker} aria-hidden="true" hidden />
+    <RealmCanvas state={state} events={events} reduced={prefs.reduced || fast} speed={prefs.speed} />
     <VfxCanvas events={events} reduced={prefs.reduced || fast} speed={prefs.speed} />
   </main>;
 }

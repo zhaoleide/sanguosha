@@ -146,11 +146,16 @@ describe('独立结算窗口与复杂响应', () => {
     t.p(1).hand = [b];
     t.skill('dieyu', 1);
     t.choose(b);
+    expect(t.p(0).hand).toEqual([b]);
     expect(t.p(1).faceDown).toBe(true);
     t.end();
     expect(t.p(1).faceDown).toBe(false);
+    expect(t.state).toMatchObject({ turnIndex: 0, dreamSeat: 1, phase: 'play' });
+    expect(t.p(0).hand).toHaveLength(3);
+    t.end();
+    expect(t.state.dreamSeat).toBeUndefined();
     expect(t.state.turnIndex).toBe(2);
-    expect(t.p(0).hand).toHaveLength(2);
+    expect(t.p(0).hand).toHaveLength(3);
   });
   it('神魔互为独立武将，月华防护只生效一次且不阻挡体力流失', () => {
     const t = table('shen_diaochan');
@@ -167,10 +172,15 @@ describe('独立结算窗口与复杂响应', () => {
     m.p(2).hand = [card('jiu')];
     m.skill('duopo', 1, 2);
     expect(m.p(0)).toMatchObject({ hp: 3, shield: 1 });
+    for (const seat of [1, 2]) {
+      expect(m.state.prompt).toMatchObject({ reason: 'mirror', playerId: m.p(seat).id });
+      m.choose(m.p(seat).hand[0]);
+    }
     expect(m.p(0).hand).toHaveLength(2);
     m.use(card('sha'), 1);
     m.respond();
     expect(m.p(0).hp).toBe(4);
+    expect([m.p(1).hp, m.p(2).hp]).toEqual([3, 3]);
   });
   it('神赵云转化发动云腾，武将技能被封时转化失效', () => {
     const t = table('shen_zhaoyun');

@@ -1,3 +1,4 @@
+import { assetUrl } from '../assets';
 import type { CardName } from '../engine/types';
 
 const sheets = {
@@ -17,7 +18,7 @@ for (const sheet of Object.keys(sheets) as Sheet[]) {
 
 export function motifStyle(name: Motif) {
   const { src, x, y } = slots.get(name)!;
-  return { backgroundImage: 'url(' + src + ')', backgroundPosition: 50 * x + '% ' + 50 * y + '%' };
+  return { backgroundImage: 'url(' + assetUrl(src) + ')', backgroundPosition: 50 * x + '% ' + 50 * y + '%' };
 }
 
 const images = new Map<string, HTMLImageElement>();
@@ -26,7 +27,7 @@ export function preloadMotif(name: Motif) {
   if (!images.has(src)) {
     const image = new Image();
     image.decoding = 'async';
-    image.src = src;
+    image.src = assetUrl(src);
     images.set(src, image);
   }
   return images.get(src)!;
@@ -113,6 +114,12 @@ const skillArt: Record<string, [Motif, string]> = {
   xuanchao: ['wave', '#eb5ba9'], nishui: ['flame', '#ff73c9'],
   chaoyang: ['blossom', '#ffc364'], niepan: ['phoenix', '#ff9946'],
   dieyu: ['butterfly', '#d78dff'], shimeng: ['stars', '#df9bff'],
+  suyue: ['stars', '#b4f4ff'], tongming: ['shatter', '#ff4279'],
+  qijin: ['dragon', '#87eeff'], suoming: ['cut', '#37ffbd'],
+  tianzheng: ['clash', '#ffc04f'], yuhuo: ['flame', '#ff5a21'],
+  gaitian: ['bagua', '#afcfff'], xuansi: ['qin', '#da86ff'],
+  yichao: ['wave', '#80f5f5'], chenyuan: ['wave', '#f66fcb'],
+  fengyu: ['phoenix', '#ffbf59'], youmeng: ['butterfly', '#cf88ff'],
 };
 export const skillArtOf = (id: string) => skillArt[id] ?? skillArt.yiji;
 

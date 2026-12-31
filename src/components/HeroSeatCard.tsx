@@ -5,17 +5,22 @@ import { effectiveDelayedName, getAttackRange, hasKongchengImmunity } from '../e
 import { HEROES, ROLE_META } from '../engine/heroes';
 import type { CardInstance, GameEvent, PlayerState, RoleId } from '../engine/types';
 import { impactDelay } from '../vfx/timing';
+import type { omens } from './MythGuide';
 import { Banner, Hp, usePanel } from './Shared';
-import { useSkins } from '../skins/SkinProvider';
+import { SeatPortrait } from './SeatPortrait';
 
 export const GUESS_ORDER: Array<RoleId | 'unknown'> = ['unknown', 'loyalist', 'rebel', 'renegade'];
 
 interface Props {
   player: PlayerState;
+  side: string;
+  marked?:boolean;
   handLimit: number;
+  marks: ReturnType<typeof omens>;
   current: boolean;
   response: boolean;
   targetable: boolean;
+  forecast?: string;
   selected: number;
   distance?: number;
   inRange: boolean;
@@ -47,34 +52,39 @@ interface Hit {
   kind: string;
   cue?: string;
   delay: number;
+  series: boolean;
+  count?: number;
 }
 
 function SeatFeedback({ events, id, speed, reduced }: Pick<Props, 'events' | 'speed' | 'reduced'> & { id: string }) {
   const [hits, setHits] = useState<Hit[]>([]);
   useLayoutEffect(() => {
     const incoming: Hit[] = [];
+    const repeat = events.filter(e => e.type === 'VFX_SHOT' && e.style === 'halberd' && e.toId === id).length > 1;
     for (const ev of events) {
       const data = feedback(ev, id);
-      if (!data) continue;
-      const delay = reduced || ev.type === 'SKILL_CUTIN' ? 0 : impactDelay(events, id, speed);
-      incoming.push({ id: ev.id, text: data[0], kind: data[1], cue: data[2], delay });
+      if (!data || (data[1] === 'skill' && incoming.some(hit => hit.kind === 'skill' && hit.text === data[0]))) continue;
+      const delay = reduced || ev.type === 'SKILL_CUTIN' ? 0 : impactDelay(events, id, speed, ev);
+      const series = repeat && (ev.type === 'DAMAGE' || ev.type === 'DEFENSE');
+      if (series && reduced) {
+        const prior = incoming.find(hit => hit.count && hit.text === data[0]);
+        if (prior) {
+          prior.count = (prior.count ?? 1) + 1;
+          continue;
+        }
+      }
+      incoming.push({ id: ev.id, text: data[0], kind: data[1], cue: data[2], delay, series: series && !reduced,
+        count: series && reduced ? 1 : undefined });
     }
     if (incoming.length) setHits(prev => [
       ...prev.filter(hit => !incoming.some(next => next.id === hit.id)), ...incoming,
     ].slice(-3));
   }, [events, id, reduced]);
   return <div className="feedback" aria-hidden="true">
-    {hits.map(hit => <b key={hit.id} className={hit.kind} data-cue={hit.cue}
+    {hits.map(hit => <b key={hit.id} className={hit.kind} data-cue={hit.cue} data-series={hit.series || undefined}
       style={{ animationDelay: hit.delay + 'ms' }}
-      onAnimationStart={e => {
-        if (reduced || (hit.kind !== 'damage' && hit.kind !== 'guard')) return;
-        const art = e.currentTarget.closest('.portrait')?.querySelector('.seat-art');
-        const frames = hit.cue === 'dodge' ? [0, -16, 6, 0] : hit.kind === 'guard' ? [0, -3, 1, 0] : [0, -6, 7, -3, 0];
-        art?.animate(frames.map(x => ({ transform: 'translateX(' + x + '%)' })),
-          { duration: 280 / speed, easing: 'ease-out' });
-      }}
       onAnimationEnd={() => setHits(prev => prev.filter(item => item.id !== hit.id))}
-    >{hit.text}</b>)}
+    >{hit.text}{hit.count && hit.count > 1 ? ' ×' + hit.count : ''}</b>)}
   </div>;
 }
 
@@ -88,41 +98,44 @@ function Conditions({ children, name, inspect }: { children: ReactNode; name: st
   </div>;
 }
 
-export function HeroSeatCard({ player: p, handLimit, current, response, targetable, selected, distance, inRange,
+export function HeroSeatCard({ player: p, side, marked, handLimit, marks, current, response, targetable, forecast, selected, distance, inRange,
   events, speed, reduced, fast, onTarget, onGuess, onEquip, equipSelections }: Props) {
   const open = usePanel();
   const hero = HEROES[p.heroId];
-  const skin = useSkins().current(hero.id);
   const guessed = p.guessedRole ?? 'unknown';
   const revealed = p.isHuman || p.roleRevealed;
   const role = revealed ? p.role : guessed;
   const inspect = () => open({ kind: 'hero', heroId: hero.id });
   const equipment = Object.values(p.equips).filter((c): c is CardInstance => !!c);
   return <section className={'seat s' + p.seat} data-chain={p.chained} data-face-down={p.faceDown} data-long={hero.name.length > 3} aria-label={hero.name + '席位'}
-    data-active={current && p.alive} data-responding={response} data-dead={!p.alive}
+    data-locked={marked&&p.alive} data-active={current && p.alive} data-responding={response} data-dead={!p.alive}
     data-target={targetable} data-picked={selected > 0}>
     <div className="portrait" data-seat-id={p.id}>
       <button className="seat-art" data-aim-id={targetable ? p.id : undefined} aria-label={(targetable ? '选择目标 ' : '查看武将 ') + hero.name}
         onClick={targetable ? onTarget : inspect}>
-        <img src={skin.face} alt="" draggable={false} />
+        <SeatPortrait player={p} fast={fast} />
         <Banner faction={hero.faction} />
         {!p.alive && <span className="fallen">阵亡</span>}
         {(targetable || selected > 0) && <span className="aim">{selected > 0 ? selected : <Crosshair />}</span>}
+        {forecast && <span className="forecast" title="预计命中效果，未计闪避、转移或回应">预计 {forecast}</span>}
         <span className="seat-name">{hero.name}</span>
         <Hp hp={p.hp} max={p.maxHp} />
+        {marked&&p.alive&&<span className="target-omen" title="已被首领蓄势锁定"><Crosshair size={14}/></span>}
       </button>
-      {revealed ? <span className={'role-token ' + role}>{ROLE_META[p.role].label}</span> :
+      {revealed ? <span className={'role-token ' + role}>{side}</span> :
         <button className={'role-token hidden-role ' + role} onClick={onGuess}
           aria-label={'标记' + hero.name + '身份，当前' + (role === 'unknown' ? '未知' : '猜测' + ROLE_META[role].label)}
           title="点击循环标记推测的身份">{role === 'unknown' ? '？' : '猜' + ROLE_META[role].short}</button>}
       {targetable && <button className="inspect-seat" aria-label={'查看武将 ' + hero.name} onClick={inspect}><Info /></button>}
       <Conditions name={hero.name} inspect={inspect}>
+        {marks.map(mark => <button key={mark.name} data-form={mark.form} className="omen" title={mark.detail}
+          aria-label={hero.name + ' · ' + mark.name + '，查看详情'} onClick={inspect}>{mark.name}</button>)}
         {p.judges.map(c => <button key={c.id} data-installed={c.id} onClick={() => open({ kind: 'card', card: c })}
           title={CARD_META[effectiveDelayedName(c)].title}>{effectiveDelayedName(c) === 'lebusishu' ? '乐' : effectiveDelayedName(c) === 'shandian' ? '雷' : '兵'}</button>)}
         {p.chained && <span className="chain" title="属性伤害会在连环成员间传导">连</span>}
         {p.faceDown && <span title="下个回合翻回正面并跳过该回合">翻</span>}
         {p.silenced && <span title="当前回合武将技能失效">封</span>}
-        {!!p.shield && <span className="ward" title="抵消一次伤害中的1点">盾</span>}
+        {!!p.shield && <span className="ward" title={'剩余 '+p.shield+' 层，每次抵消 1 点伤害'}>盾{p.shield>1?p.shield:''}</span>}
         {!!p.rage && <span title="战意">战{p.rage}</span>}
         {!!p.stars.length && <span title="星盘">星{p.stars.length}</span>}
         {!!p.stored.length && <span title="木牛流马">储{p.stored.length}</span>}

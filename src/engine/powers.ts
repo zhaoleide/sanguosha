@@ -1,37 +1,21 @@
 import { isRedSuit, isShaCard } from './cards';
+import { useScroll } from './relics';
 import { HEROES } from './heroes';
 import {
   drawCards, drawOneFromDeck, effectiveSuit, emitCutin, emitDefense, emitLog, emitVfx,
   flipJudgeCard, getHeroName, getOtherAlivePlayersInOrder, getPlayer, hasHero, healPlayer,
-  pushToDiscard, type EngineStepContext as Context,
+  completeHunt, pushToDiscard, type EngineStepContext as Context,
 } from './rules';
 import type { CampaignFrame, CardInstance, CardName, DamageFrame, PlayerState as Player } from './types';
+import { advanceMoon, becomeDragon, cleanse, feedMirror, finishMyths, gatherTide } from './mythHooks';
+import { damagePlan } from './combatGuide';
+import { expireRound, unchain } from './mythState';
+import { first, randomHand, trigger } from './triggers';
+export { randomHand, trigger } from './triggers';
 
-export function trigger(ctx: Context, p: Player, skill: string, detail: string, major = false) {
-  const def = HEROES[p.heroId].skills.find(s => s.id === skill);
-  if (!def || !hasHero(p, p.heroId)) return;
-  emitCutin(ctx, p, skill, major);
-  emitLog(ctx, getHeroName(p) + '发动【' + def.name + '】，' + detail + '。', 'highlight');
-}
-
-function first(p: Player, skill: string) {
-  if (p.turnUses[skill]) return false;
-  p.turnUses[skill] = true;
-  return true;
-}
-
-export function randomHand(ctx: Context, owner: Player, recipient?: Player) {
-  if (!owner.hand.length) return;
-  const [card] = owner.hand.splice(Math.floor(ctx.rng() * owner.hand.length), 1);
-  if (recipient) {
-    recipient.hand.push(card);
-    emitVfx(ctx, owner.id, recipient.id, 'steal');
-  } else {
-    pushToDiscard(ctx.state, card);
-  }
-}
-
-export function initialStars(ctx: Context, p: Player) {
+export function initialPowers(ctx: Context, p: Player) {
+  if (hasHero(p, 'shen_lubu')) p.rage = 2;
+  if (hasHero(p, 'shen_zhenji')) p.myth.tide = 1;
   if (!hasHero(p, 'shen_zhugeliang')) return;
   for (let i = 0; i < 7; i++) {
     const card = drawOneFromDeck(ctx);
@@ -46,6 +30,7 @@ export function beginTurn(ctx: Context, p: Player): boolean {
     other.turnUses = {};
     other.silenced = false;
   }
+  expireRound(ctx.state, p);
   if (p.faceDown) {
     p.faceDown = false;
     emitLog(ctx, getHeroName(p) + '从背面翻回正面，跳过此回合。', 'danger');
@@ -53,9 +38,18 @@ export function beginTurn(ctx: Context, p: Player): boolean {
       if (!hasHero(other, 'mo_xiaoqiao')) continue;
       trigger(ctx, other, 'shimeng', '吞食残梦，摸两张牌');
       drawCards(ctx, other, 2);
+      if (p.myth.sleepOwner === other.id) {
+        p.myth.rested = true;
+        ctx.state.dreamSeat = p.seat;
+        ctx.state.turnIndex = other.seat;
+        trigger(ctx, other, 'youmeng', '夺走' + getHeroName(p) + '的出牌阶段，破晓后牌局从下一席继续', true);
+      }
     }
+    delete p.myth.sleepOwner;
     return false;
   }
+  delete p.myth.rested;
+  delete p.myth.sleepOwner;
   if (hasHero(p, 'sunce')) {
     if (!p.awakened && p.hp <= 2 && p.maxHp > 1) {
       p.awakened = true;
@@ -83,6 +77,7 @@ export function bonusDraw(ctx: Context, p: Player) {
 }
 
 export function finishTurn(ctx: Context, p: Player) {
+  finishMyths(ctx, p);
   if (hasHero(p, 'xingcai') && p.hp < p.maxHp && !p.shield) {
     p.shield = 1;
     trigger(ctx, p, 'chenyi', '获得1点护盾');
@@ -110,6 +105,7 @@ export function onConvert(ctx: Context, p: Player, skill: string) {
 }
 
 export function onPlay(ctx: Context, p: Player, name: CardName, card: CardInstance, colorless = false) {
+  useScroll(ctx,p,name);
   const redSha = isShaCard(name) && !colorless && isRedSuit(effectiveSuit(p, card));
   if (hasHero(p, 'sunce') && (name === 'juedou' || redSha) && first(p, 'jiang')) {
     drawCards(ctx, p, 1);
@@ -122,6 +118,9 @@ export function onPlay(ctx: Context, p: Player, name: CardName, card: CardInstan
 }
 
 export function onDodge(ctx: Context, p: Player, attacker: Player) {
+  if (attacker.alive && hasHero(p, 'shen_zhaoyun') && first(p, 'turnSpear')) {
+    ctx.state.stack.push({ type: 'DRAGON_RETURN', sourceId: p.id, targetId: attacker.id });
+  }
   if (attacker.alive && hasHero(p, 'zhangjiao') && first(p, 'leiji')) {
     trigger(ctx, p, 'leiji', '对' + getHeroName(attacker) + '造成1点雷电伤害', true);
     emitVfx(ctx, p.id, attacker.id, 'thunder');
@@ -129,38 +128,47 @@ export function onDodge(ctx: Context, p: Player, attacker: Player) {
   }
 }
 
-export function modifyDamage(ctx: Context, hit: DamageFrame, source: Player | null, target: Player, amount: number) {
-  if (source && hit.isShaHit && hasHero(source, 'mo_zhaoyun') && source.hp <= 2 && first(source, 'gulong')) {
+export function modifyDamage(ctx: Context, hit: DamageFrame, source: Player | null, target: Player) {
+  const plan = damagePlan(ctx.state, hit, source, target);
+  if(plan.edge&&source){
+    source.turnUses.edge=true;
+    emitLog(ctx,'远征 · 破阵，首次命中的杀伤害 +1。','highlight');
+  }
+  if (plan.pressure) emitLog(ctx,'讨伐决战，【杀】伤害 +'+plan.pressure+'。','danger');
+  if (plan.blade) emitLog(ctx, '【古锭刀】寒锋破空！' + getHeroName(target) + ' 手无寸铁，伤害 +1！', 'danger');
+  if (plan.bone && source) {
+    source.turnUses.gulong = true;
     trigger(ctx, source, 'gulong', '伤害增加1点');
-    amount++;
   }
-  if (!hit.ignoreArmor && target.equips.armor?.name === 'rattan' && hit.element === 'fire') {
-    amount++;
-    emitLog(ctx, '【藤甲】遇火，伤害增加1点。', 'danger');
+  if (plan.wind) emitLog(ctx, '东风助燃，直击的火焰伤害增加1点。', 'danger');
+  if (plan.fog && plan.sky) {
+    delete target.myth.mist;
+    trigger(ctx, plan.sky, 'gaitian', '大雾散去，' + getHeroName(target) + '免去此次伤害');
+    emitDefense(ctx, target.id, 'guard');
   }
-  if (source?.faceDown && hasHero(target, 'zoushi')) {
-    trigger(ctx, target, 'miyin', '伤害减少1点');
-    amount--;
-  }
-  if (amount > 0 && hasHero(target, 'shen_zhenji') && hit.element !== 'normal' && first(target, 'luoshui')) {
-    trigger(ctx, target, 'luoshui', '减免1点属性伤害并摸一张牌');
+  if (plan.rattan) emitLog(ctx, '【藤甲】遇火，伤害增加1点。', 'danger');
+  if (plan.charm) trigger(ctx, target, 'miyin', '伤害减少1点');
+  if (plan.tide) {
+    target.turnUses.luoshui = true;
+    trigger(ctx, target, 'luoshui', '雷火归川，减免1点属性伤害并摸一张牌', true);
+    gatherTide(ctx, target, 1);
     drawCards(ctx, target, 1);
-    amount--;
   }
-  if (amount > 0 && target.shield > 0) {
-    amount--;
+  if (plan.shield) {
     target.shield--;
     emitDefense(ctx, target.id, 'guard');
     emitLog(ctx, getHeroName(target) + '消耗护盾，抵消了1点伤害。', 'heal');
     const owner = target.shieldOwner && getPlayer(ctx.state, target.shieldOwner);
     if (owner && owner.alive && hasHero(owner, 'shen_diaochan')) {
       drawCards(ctx, owner, 1);
-      drawCards(ctx, target, 1);
-      trigger(ctx, owner, 'yueying', '与' + getHeroName(target) + '各摸一张牌', true);
+      if (target !== owner) drawCards(ctx, target, 1);
+      trigger(ctx, owner, 'yueying', target === owner ? '月盾破碎，摸一张牌' : '与' + getHeroName(target) + '各摸一张牌', true);
+      advanceMoon(ctx, owner);
     }
     delete target.shieldOwner;
   }
-  return amount;
+  if (plan.lion) emitLog(ctx, getHeroName(target) + ' 的【白银狮子】卸去重击，伤害降至 1 点。', 'highlight');
+  return plan.amount;
 }
 
 // Take a snapshot of the linked group before any rescue, redirection or retaliation.
@@ -168,8 +176,8 @@ export function modifyDamage(ctx: Context, hit: DamageFrame, source: Player | nu
 export function spreadDamage(ctx: Context, target: Player, hit: DamageFrame, amount: number) {
   if (!target.chained || hit.element === 'normal' || hit.propagated) return;
   const group = getOtherAlivePlayersInOrder(ctx.state, target.id).filter(p => p.chained);
-  target.chained = false;
-  for (const p of group) p.chained = false;
+  unchain(target);
+  for (const p of group) unchain(p);
   if (group.length) {
     emitLog(ctx, '连环解除，' + amount + '点' + (hit.element === 'fire' ? '火焰' : '雷电') +
       '伤害依次传至' + group.map(getHeroName).join('、') + '。', 'danger');
@@ -186,17 +194,15 @@ export function afterHit(ctx: Context, frame: Extract<CampaignFrame, { type: 'AF
   const { state } = ctx;
   const source = frame.sourceId ? getPlayer(state, frame.sourceId) : null;
   const target = getPlayer(state, frame.targetId);
-  for (const p of [source, target]) {
-    if (p?.alive && hasHero(p, 'shen_lubu')) {
+  for (const p of new Set([source, target])) {
+    if (p?.alive && hasHero(p, 'shen_lubu') && !p.myth.halberdSpent) {
       p.rage = Math.min(6, p.rage + frame.amount);
       trigger(ctx, p, 'tianwei', '战意积蓄至' + p.rage + '点');
     }
   }
   if (source?.alive) {
-    if (hasHero(source, 'mo_diaochan') && state.players[state.turnIndex] === source && first(source, 'jingshi')) {
-      emitCutin(ctx, source, 'jingshi');
-      healPlayer(ctx, source, 1, '【镜噬】');
-    }
+    if (state.players[state.turnIndex] === source) feedMirror(ctx, source);
+    if (frame.isSha && source.myth.preyId === target.id) completeHunt(ctx, source);
     if (hasHero(source, 'mo_zhenji') && frame.element !== 'normal' && first(source, 'nishui')) {
       trigger(ctx, source, 'nishui', '摸一张牌');
       drawCards(ctx, source, 1);
@@ -240,17 +246,21 @@ export function onLoss(ctx: Context, target: Player) {
   }
 }
 
-export function rescueSelf(ctx: Context, p: Player) {
+export function rescueSelf(ctx: Context, p: Player, source: Player | null) {
   if (p.hp > 0 || p.limitedUsed) return;
-  if (hasHero(p, 'caojie')) {
+  if (hasHero(p, 'mo_zhaoyun') && !p.awakened) {
+    becomeDragon(ctx, p, source);
+  } else if (hasHero(p, 'caojie')) {
     p.limitedUsed = true;
     emitCutin(ctx, p, 'shouxi');
     pushToDiscard(ctx.state, ...p.judges.splice(0));
     healPlayer(ctx, p, 2 - p.hp, '【守玺】');
   } else if (hasHero(p, 'shen_xiaoqiao')) {
     p.limitedUsed = true;
-    p.chained = false;
+    cleanse(ctx, p);
     p.faceDown = false;
+    delete p.myth.sleepOwner;
+    p.myth.wingOwner = p.id;
     emitCutin(ctx, p, 'niepan');
     healPlayer(ctx, p, 2 - p.hp, '【涅槃】');
     drawCards(ctx, p, 2);

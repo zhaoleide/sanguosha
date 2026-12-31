@@ -12,7 +12,7 @@ export function TargetGuide({ picked }: { picked: string[] }) {
     let frame = 0;
     const draw = () => {
       const ids = new Set(picked);
-      for (const el of root.querySelectorAll<HTMLElement>('[data-aim-id]:is(:hover,:focus-visible)')) {
+      for (const el of root.querySelectorAll<HTMLElement>('[data-aim-id]:is(:hover,:focus-visible), [data-drop=true] [data-aim-id]')) {
         ids.add(el.dataset.aimId!);
       }
       const box = svg.getBoundingClientRect();
@@ -37,7 +37,7 @@ export function TargetGuide({ picked }: { picked: string[] }) {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(draw);
     }
-    const triggers = ['pointerover', 'pointerout', 'focusin', 'focusout'];
+    const triggers = ['pointerover', 'pointerout', 'pointermove', 'focusin', 'focusout'];
     for (const type of triggers) root.addEventListener(type, schedule);
     hand.addEventListener('scroll', schedule);
     const observer = new ResizeObserver(schedule);

@@ -1,8 +1,9 @@
 import { isRedSuit } from './cards';
 import { HEROES } from './heroes';
+import { transferAmount } from './mythState';
 import {
   canPlayMoreSha, effectiveSuit, forcedTargets, getDistance, getOtherAlivePlayersInOrder,
-  hasHero, type EngineStepContext,
+  hasHero, hasKongchengImmunity, type EngineStepContext,
 } from './rules';
 import type { CardInstance, GameState, PlayerState, TechniqueAction, TechniqueId } from './types';
 
@@ -36,7 +37,6 @@ export function techniques(state: GameState, p: Player): Technique[] {
   const dark = groups(hand.filter(c => !red(c)), 1);
   const light = groups(hand.filter(red), 1);
   const loaded = others.filter(t => t.hand.length > 0);
-  const shieldable = others.filter(t => !t.shield);
   function add(id: TechniqueId, costs: CardInstance[][], targets: Player[][] = [[]], label?: string) {
     if (p.turnUses[id]) return;
     const choices = costs.flatMap(cards => targets.map(targets => ({ cards, targets })));
@@ -66,14 +66,32 @@ export function techniques(state: GameState, p: Player): Technique[] {
     case 'zhangjiao': add('fulei', dark, groups(all, 1)); break;
     case 'hetaihou': add('zhendu', groups(hand, 2), groups(others, 1)); break;
     case 'zoushi': add('qingcheng', groups(hand, 2).filter(([a, b]) => red(a) === red(b)), groups(others, 1)); break;
-    case 'shen_diaochan': add('fenhui', any, groups(shieldable, 1)); break;
-    case 'mo_diaochan': if (p.hp > 1) add('duopo', [[]], groups(loaded, 1, 2)); break;
-    case 'mo_zhaoyun': if (p.hp > 1) add('nilin', [[]]); break;
-    case 'shen_lubu': if (p.rage >= 3) add('liubi', [[]], groups(others, 1, 3)); break;
+    case 'shen_diaochan':
+      add('fenhui', any, groups(p.limitedUsed || p.myth.moon === 2 ? others : all, 1));
+      break;
+    case 'mo_diaochan':
+      if (p.hp > 1 && others.length) add('duopo', [[]], groups(others, Math.min(2, others.length)));
+      break;
+    case 'shen_zhaoyun':
+      if (p.shaUsedCount > 0) {
+        const fresh = attackers(p).filter(id => !p.turnUses['spear:' + id]);
+        add('qijin', dark, groups(others.filter(t => fresh.includes(t.id)), 1));
+      }
+      break;
+    case 'mo_zhaoyun':
+      if (p.hp > 1) add('nilin', [[]]);
+      if (p.myth.preyId) add('suoming', any, groups(others.filter(t => t.id === p.myth.preyId &&
+        !hasKongchengImmunity(t)), 1));
+      break;
+    case 'shen_lubu':
+      if (p.rage >= 3 && !p.turnUses.tianzheng) add('liubi', [[]], groups(others, 1, 3));
+      if (p.rage === 6 && !p.turnUses.liubi) add('tianzheng', [[]], groups(others, 1, 3));
+      break;
     case 'mo_lubu':
       if (others.some(t => getDistance(state, p.id, t.id) === 1)) add('bengshan', any);
       break;
     case 'shen_zhugeliang': {
+      add('gaitian', groups(p.stars, 2));
       add('xingpan', p.stars.flatMap(star => hand.map(card => [star, card])));
       const choices = p.stars.flatMap(star => (red(star) ? all.filter(t => t.hp < t.maxHp) : others)
         .map(t => ({ cards: [star], targets: [t] })));
@@ -83,10 +101,15 @@ export function techniques(state: GameState, p: Player): Technique[] {
     case 'mo_zhugeliang':
       add('kuilei', dark, others.flatMap(a => all.filter(b => attackers(a).includes(b.id)).map(b => [a, b])));
       break;
-    case 'shen_zhenji': add('lingxi', light, groups(all, 1, 2)); break;
+    case 'shen_zhenji':
+      add('lingxi', light, groups(all, 1, 2));
+      add('yichao', [[]], all.flatMap(a => all.filter(b => transferAmount(p, a, b) > 0).map(b => [a, b])));
+      break;
     case 'mo_zhenji': add('xuanchao', any, groups(others.filter(t => !t.chained), 1, 2)); break;
-    case 'shen_xiaoqiao': add('chaoyang', light, groups(others.filter(t => t.hp < t.maxHp), 1)); break;
-    case 'mo_xiaoqiao': add('dieyu', any, groups(loaded, 1)); break;
+    case 'shen_xiaoqiao': add('chaoyang', light, groups(others, 1)); break;
+    case 'mo_xiaoqiao':
+      if (state.dreamSeat === undefined) add('dieyu', any, groups(loaded.filter(t => !t.faceDown && !t.myth.rested), 1));
+      break;
   }
   return result;
 }
@@ -98,7 +121,7 @@ export function techniqueAction(p: Player, skillId: TechniqueId, choice: Selecti
 
 export function selectionFor(ctx: EngineStepContext, p: Player, action: TechniqueAction) {
   const { skillId, cardIds, targetIds } = action;
-  const ordered = skillId === 'anxu' || skillId === 'kuilei';
+  const ordered = skillId === 'anxu' || skillId === 'kuilei' || skillId === 'yichao';
   return techniques(ctx.state, p).find(skill => skill.id === skillId)?.choices.find(({ cards, targets }) =>
     cards.length === cardIds.length && cards.every(c => cardIds.includes(c.id)) &&
     targets.length === targetIds.length && targets.every((t, i) => ordered ? targetIds[i] === t.id : targetIds.includes(t.id)));

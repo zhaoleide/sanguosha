@@ -20,7 +20,8 @@ import {
 
 import { cardKeepPriority, evaluateRelation, pickBestEnemy } from './strategy';
 import { chooseCards, playExpansion, planTechnique } from './aiCampaign';
-import { maxTargets, playableCards } from './rules';
+import { playableCards } from './rules';
+import { areaWorth, clearingJudgment, holdCounter, keepForDiscard, planStrike, reservePeach } from './tactics';
 export { evaluateRelation } from './strategy';
 
 export function computeAiAction(state: GameState): GameAction {
@@ -30,6 +31,9 @@ export function computeAiAction(state: GameState): GameAction {
   }
 
   const actor = getPlayer(state, prompt.playerId);
+
+  if (prompt.type === 'FARMER_RELIEF') return {type:'ACCEPT_RELIEF', playerId:actor.id,
+    benefit:actor.hp<actor.maxHp && (actor.hp<=2 || actor.hand.length>=3)?'heal':'draw'};
 
   if (prompt.type === 'CHOOSE_CARDS') return chooseCards(state, actor, prompt);
 
@@ -149,7 +153,7 @@ export function computeAiAction(state: GameState): GameAction {
       const rel = evaluateRelation(state, actor, target);
       const isBeneficialTrick =
         top.trickName === 'wuzhong' || top.trickName === 'taoyuan' || top.trickName === 'wugu' ||
-        (top.trickName === 'tiesuo' && target.chained);
+        (top.trickName === 'tiesuo' && target.chained) || clearingJudgment(state,actor,target,top);
 
       const shouldPlay = isBeneficialTrick
         ? top.currentlyNegated
@@ -162,7 +166,7 @@ export function computeAiAction(state: GameState): GameAction {
       return {
         type: 'RESPOND_CARD',
         playerId: actor.id,
-        cardId: shouldPlay ? usable[0].id : null,
+        cardId: shouldPlay && !holdCounter(state,actor,target,top,usable.length) ? usable[0].id : null,
       };
     }
 
@@ -285,7 +289,7 @@ export function computeAiAction(state: GameState): GameAction {
   // 5. DISCARD_CARDS
   if (prompt.type === 'DISCARD_CARDS') {
     const sorted = [...actor.hand].sort(
-      (a, b) => cardKeepPriority(a, actor) - cardKeepPriority(b, actor)
+      (a, b) => keepForDiscard(state, actor, a) - keepForDiscard(state, actor, b)
     );
     return {
       type: 'SUBMIT_DISCARD',
@@ -331,6 +335,11 @@ export function computeAiAction(state: GameState): GameAction {
 
   // 8. PLAY_PHASE
   const playable = playableCards(actor);
+  const expert = state.difficulty === 'expert';
+  if (state.difficulty === 'casual' && actor.hp > 1 && state.players.filter(p=>p.alive).length>2) {
+    const quick = planStrike(state,actor);
+    if (quick) return quick.move;
+  }
   const wuzhong = playable.find((c) => c.name === 'wuzhong');
   if (wuzhong) {
     return { type: 'USE_CARD', playerId: actor.id, cardId: wuzhong.id };
@@ -393,14 +402,21 @@ export function computeAiAction(state: GameState): GameAction {
     }
   }
 
-  if (actor.hp < actor.maxHp) {
+  if (actor.hp < actor.maxHp && !reservePeach(state,actor)) {
     const tao = playable.find((c) => c.name === 'tao');
     if (tao) {
       return { type: 'USE_CARD', playerId: actor.id, cardId: tao.id };
     }
   }
 
-  const technique = planTechnique(state, actor);
+  const plan=planStrike(state,actor);
+  if (expert && plan?.finish && !plan.enemy.hand.length) return plan.move;
+
+  // In the final duel, keep a playable attack and its wine available
+  // before deciding what to spend on a card exchange or a shield.
+  const strike = rival && actor.hand.find((c) => isShaCard(c.name) && canHit(c) &&
+    getLegalTargetsForCard(state, actor.id, c).playable);
+  const technique = planTechnique(state, actor, strike || (expert ? plan?.card : undefined));
   if (technique) return technique;
 
   // Sun Quan Zhiheng: cycle low-value cards (or full hand if all low value for +1 bonus!)
@@ -411,8 +427,6 @@ export function computeAiAction(state: GameState): GameAction {
   ) {
     // In a duel keep a viable attack and its wine. Cycle surplus recovery instead
     // of repeatedly exchanging every ordinary Sha before the attack step.
-    const strike = rival && actor.hand.find((c) => isShaCard(c.name) && canHit(c) &&
-      getLegalTargetsForCard(state, actor.id, c).playable);
     const kept = new Set<CardInstance['name']>();
     const expendable = actor.hand.filter((c) => {
       if (rival) {
@@ -566,7 +580,13 @@ export function computeAiAction(state: GameState): GameAction {
     const card = playable.find((c) => c.name === trickName);
     if (!card) continue;
     const legal = getLegalTargetsForCard(state, actor.id, card);
-    const enemy = pickBestEnemy(state, actor, legal.validTargetIds);
+    const enemy = pickBestEnemy(state, actor, legal.validTargetIds.filter(id => {
+      const p = getPlayer(state, id);
+      if (!p.hand.length && !Object.values(p.equips).some(Boolean)) return false;
+      if (expert && plan?.enemy === p && p.equips.armor?.name === 'rattan' && !p.hand.length &&
+          plan.card.name==='fire_sha') return false;
+      return true;
+    }));
     if (enemy) {
       return {
         type: 'USE_CARD',
@@ -591,7 +611,7 @@ export function computeAiAction(state: GameState): GameAction {
     const enemyCount = others.filter(
       (p) => evaluateRelation(state, actor, p) < -15
     ).length;
-    if (!monarchEndangered && enemyCount >= 1) {
+    if (!monarchEndangered && enemyCount >= 1 && (!expert || areaWorth(state,actor,aoeName))) {
       return { type: 'USE_CARD', playerId: actor.id, cardId: card.id };
     }
   }
@@ -668,35 +688,7 @@ export function computeAiAction(state: GameState): GameAction {
     }
   }
 
-  const shaCandidate =
-    playable.find((c) => isShaCard(c.name) && canHit(c)) ??
-    (hasHero(actor, 'zhaoyun') &&
-    playable.filter((c) => c.name === 'shan').length >= 2
-      ? playable.find((c) => c.name === 'shan' && canHit(c))
-      : undefined);
-
-  if (shaCandidate) {
-    const asName = isShaCard(shaCandidate.name) ? undefined : 'sha';
-    const legal = getLegalTargetsForCard(state, actor.id, shaCandidate, asName);
-    if (legal.playable) {
-      const enemy = pickBestEnemy(state, actor, legal.validTargetIds);
-      if (enemy) {
-        const jiu = playable.find((c) => c.name === 'jiu');
-        if (jiu && !actor.jiuUsedThisTurn && !actor.jiuActive) {
-          return { type: 'USE_CARD', playerId: actor.id, cardId: jiu.id };
-        }
-        return {
-          type: 'USE_CARD',
-          playerId: actor.id,
-          cardId: shaCandidate.id,
-          targetIds: [enemy.id, ...legal.validTargetIds.filter(id =>
-            id !== enemy.id && evaluateRelation(state, actor, getPlayer(state, id)) < -10)]
-            .slice(0, maxTargets(actor, shaCandidate, asName)),
-          asCardName: asName,
-        };
-      }
-    }
-  }
+  if(plan)return plan.move;
 
   return playExpansion(state, actor, true) ?? { type: 'END_PLAY_PHASE', playerId: actor.id };
 }

@@ -96,7 +96,15 @@
 .motion-controls button, .motion-controls span {
   border: 1px solid #ffdd9baa; background: #07141bca; padding: 7px 12px; border-radius: 5px;
 }
-.motion-controls button:hover { color: white; border-color: #ffdb95; background: #571c24eb }
+.motion-controls button:hover:not(:disabled) { color: white; border-color: #ffdb95; background: #571c24eb }
+.motion-play small {
+  padding-left: .65em; border-left: 1px solid #e6bf796e;
+  font: 500 .93em/1.1 var(--serif); letter-spacing: .08em;
+}
+.motion-controls .motion-play:disabled { color: #ffeabf; border-color: #ffd68f; opacity: 1; background: #681729db }
+@media (max-width: 340px) {
+  .motion-play small { display: none }
+}
 @media (max-width: 760px), (max-height: 540px) {
   .skin-list small { font-size: 10px; padding: 0 4px }
   .motion-controls { bottom: 6px; left: 7px; font-size: 12px }

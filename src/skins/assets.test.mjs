@@ -37,3 +37,9 @@ it.each(HERO_LIST)('$name 的动态贴图为与画幅匹配的无损 WebP', ({ i
     expect([width, height], path).toEqual(skin.id === 'original' ? [512, 768] : skin.id === '5' ? [540, 360] : [360, 480]);
   }
 });
+
+it.each(['sky', 'silk'])('天镜司月的分层贴图 %s 可随原画加载', name => {
+  const path = choicesFor('shen_diaochan')[0].portrait.replace(/\.webp$/, '-' + name + '.webp');
+  const file = readFileSync(join('public/game', path));
+  expect(file.toString('ascii', 8, 12)).toBe('WEBP');
+});

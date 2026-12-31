@@ -1,35 +1,78 @@
+import { assetUrl } from '../assets';
+import { SpeechPlayer } from './speech';
+import type { Speech } from './voicePlan';
+import { voiceBook } from './voiceBook';
+import { synthesize, textures, type Texture } from './foley';
 import { CARD_META } from '../engine/cards';
 import type { GameEvent, HeroId, VfxShotStyle } from '../engine/types';
-import { impactDelay } from '../vfx/timing';
+import { impactDelay, flightDelay } from '../vfx/timing';
 
 const volume = {
-  snap: .45, draw: 1.5, swing: 1.45, cloth: 3.2, strike: .74, hit: .55,
-  flame: 2.3, thunder: .81, clang: .48, chime: 1.05, low: .48,
+  snap: 0.45,
+  draw: 1.5,
+  swing: 1.45,
+  cloth: 3.2,
+  strike: 0.74,
+  hit: 0.55,
+  flame: 2.3,
+  thunder: 0.81,
+  clang: 0.48,
+  chime: 1.05,
+  low: 0.48,
 };
 type Cue = keyof typeof volume;
 const SHOTS: Record<Exclude<VfxShotStyle, 'heal'>, Cue> = {
-  spear: 'strike', slash: 'swing', thunder: 'thunder', fire: 'flame', trick: 'draw',
-  arrows: 'swing', stampede: 'low', petals: 'cloth', redirect: 'cloth', gift: 'draw',
-  steal: 'draw', duel: 'strike',
+  blood: 'low',
+  strings: 'chime',
+  halberd: 'thunder',
+  phoenix: 'flame',
+  abyss: 'low',
+  tide: 'chime',
+  constellation: 'chime',
+  fang: 'strike',
+  spear: 'strike',
+  slash: 'swing',
+  thunder: 'thunder',
+  fire: 'flame',
+  trick: 'draw',
+  arrows: 'swing',
+  stampede: 'low',
+  petals: 'cloth',
+  redirect: 'cloth',
+  gift: 'draw',
+  steal: 'draw',
+  duel: 'strike',
 };
 
-export const hasVoice = (hero: HeroId) => hero === 'xiaoqiao' || hero === 'zhugeliang';
+export const hasVoice = (hero: HeroId) => !!voiceBook[hero];
 
 class SoundEngine {
   private context?: AudioContext;
   private buffers = new Map<string, Promise<AudioBuffer>>();
   private sources = new Set<AudioBufferSourceNode>();
   private last = new Map<Cue, number>();
-  private voice?: HTMLAudioElement;
+  readonly speech = new SpeechPlayer();
+  private foley = new Map<Texture, AudioBuffer>();
   private music?: HTMLAudioElement;
-  private settings = { sound: true, voices: true, music: false };
+  private settings = { sound: true, voices: true, music: false, captions: true, voiceVolume: 90 };
   private epoch = 0;
-  private variation = new Map<HeroId, number>();
 
-  configure(options: typeof this.settings) {
-    this.settings = options;
+  get voiceEnabled() {
+    const { sound, voices, voiceVolume } = this.settings;
+    return sound && voices && voiceVolume > 0;
+  }
+
+  configure(options: {
+    sound: boolean;
+    voices: boolean;
+    music: boolean;
+    captions?: boolean;
+    voiceVolume?: number;
+  }) {
+    this.settings = { ...options, captions: options.captions ?? true, voiceVolume: options.voiceVolume ?? 90 };
     if (!options.sound) this.reset();
-    if (!options.voices) this.voice?.pause();
+    else if (!this.voiceEnabled) this.speech.stop();
+    this.speech.volume(this.settings.voiceVolume / 100);
     if (!options.sound || !options.music) this.music?.pause();
     else this.unlock();
   }
@@ -39,9 +82,9 @@ class SoundEngine {
     if (!this.settings.sound || document.hidden) return;
     if (this.settings.music) {
       if (!this.music) {
-        this.music = new Audio('./assets/audio/river.mp3');
+        this.music = new Audio(assetUrl('./assets/audio/river.mp3'));
         this.music.loop = true;
-        this.music.volume = .41;
+        this.music.volume = 0.41;
       }
       if (this.music.paused) void this.music.play().catch(() => {});
     }
@@ -49,12 +92,14 @@ class SoundEngine {
     try {
       this.context ??= new AudioContext();
       if (this.context.state === 'suspended') void this.context.resume().catch(() => {});
-    } catch { /* audio device unavailable */ }
+    } catch {
+      /* audio device unavailable */
+    }
   }
 
   reset() {
     this.epoch++;
-    this.voice?.pause();
+    this.speech.stop();
     for (const src of this.sources) src.stop();
     this.sources.clear();
     this.last.clear();
@@ -65,13 +110,27 @@ class SoundEngine {
     this.music?.pause();
   }
 
-  line(hero: HeroId, index: number, interrupt = false) {
-    if (interrupt) this.voice?.pause();
-    if (!hasVoice(hero) || !this.settings.sound || !this.settings.voices || document.hidden) return;
-    if (this.voice && !this.voice.paused) return;
-    const voice = new Audio('./assets/audio/' + hero + '-' + index + '.mp3');
-    this.voice = voice;
-    void voice.play().catch(() => {});
+  speak(lines: Speech[], speed: number) {
+    if (this.voiceEnabled) this.speech.speak(this.context, lines, speed);
+    else if (this.settings.captions && lines[0]?.cue !== 'preview') this.speech.speak(undefined, lines, speed);
+  }
+
+  preview(hero: HeroId, text = voiceBook[hero].entry) {
+    this.speak([{ hero, text, cue: 'preview', priority: 7 }], 1);
+  }
+
+  private texture(name: Texture, delay: number) {
+    const ctx = this.context;
+    if (!ctx || !this.settings.sound || document.hidden || !ctx.createBuffer || this.sources.size >= 10) return;
+    if (!this.foley.has(name)) this.foley.set(name, synthesize(ctx, name));
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    gain.gain.value = 0.44;
+    source.buffer = this.foley.get(name)!;
+    source.connect(gain).connect(ctx.destination);
+    this.sources.add(source);
+    source.onended = () => this.sources.delete(source);
+    source.start(ctx.currentTime + delay / 1000);
   }
 
   private async play(key: Cue, delay = 0) {
@@ -84,17 +143,21 @@ class SoundEngine {
     this.last.set(key, startMs);
     const epoch = this.epoch;
     if (!this.buffers.has(key)) {
-      this.buffers.set(key, fetch('./assets/audio/' + key + '.mp3')
-        .then(r => r.arrayBuffer()).then(data => ctx.decodeAudioData(data)));
+      this.buffers.set(
+        key,
+        fetch(assetUrl('./assets/audio/' + key + '.mp3'))
+          .then((r) => r.arrayBuffer())
+          .then((data) => ctx.decodeAudioData(data))
+      );
     }
     try {
       const buffer = await this.buffers.get(key)!;
       const elapsed = (performance.now() - now) / 1000;
-      if (this.epoch !== epoch || this.sources.size >= 7 || elapsed > .5 + delay) return;
+      if (this.epoch !== epoch || this.sources.size >= 12 || elapsed > 0.5 + delay) return;
       const src = ctx.createBufferSource();
       src.buffer = buffer;
       const gain = ctx.createGain();
-      gain.gain.value = volume[key];
+      gain.gain.value = volume[key] * (this.speech.snapshot() ? 0.52 : 0.78);
       src.connect(gain).connect(ctx.destination);
       this.sources.add(src);
       src.onended = () => this.sources.delete(src);
@@ -104,37 +167,44 @@ class SoundEngine {
     }
   }
 
-  playCardSnap() { void this.play('snap'); }
+  playCardSnap() {
+    void this.play('snap');
+  }
 
-  consume(events: GameEvent[], speed: number, reduced = false) {
-    const shot = events.find(e => e.type === 'VFX_SHOT');
-    const skills = events.filter((e): e is Extract<GameEvent, { type: 'SKILL_CUTIN' }> =>
-      e.type === 'SKILL_CUTIN' && e.major);
-    const skill = skills.find(e => hasVoice(e.heroId)) ?? skills[0];
-    const played = events.find(e => e.type === 'CARD_SHOWCASE' && !e.reveal);
-    if (events.some(e => e.type === 'CARD_SHOWCASE')) this.playCardSnap();
+  consume(events: GameEvent[], speed: number, reduced = false, lines: Speech[] = []) {
+    if (lines.length) this.speak(lines, speed);
+    for (const { name, delay } of textures(events, speed, reduced)) this.texture(name, delay);
+    const shot = events.find((e) => e.type === 'VFX_SHOT');
+    const skills = events.filter(
+      (e): e is Extract<GameEvent, { type: 'SKILL_CUTIN' }> => e.type === 'SKILL_CUTIN' && e.major
+    );
+    const skill = skills[0];
+    const played = events.find((e) => e.type === 'CARD_SHOWCASE' && !e.reveal);
+    if (events.some((e) => e.type === 'CARD_SHOWCASE')) this.playCardSnap();
     if (played?.type === 'CARD_SHOWCASE') {
-      if (CARD_META[played.effectiveName].category === 'equip') void this.play('clang', reduced ? 0 : .21 / speed);
+      if (CARD_META[played.effectiveName].category === 'equip')
+        void this.play('clang', reduced ? 0 : 0.21 / speed);
       if (played.effectiveName === 'wuzhong') void this.play('draw');
-      if (played.effectiveName === 'jiu' && !events.some(e => e.type === 'HEAL')) void this.play('chime');
+      if (played.effectiveName === 'jiu' && !events.some((e) => e.type === 'HEAL')) void this.play('chime');
     }
     // HEAL owns the chime. Playing it on launch would mask the arrival cue.
-    if (shot && shot.style !== 'heal') void this.play(SHOTS[shot.style]);
-    if (skill) {
-      if (hasVoice(skill.heroId)) {
-        const index = this.variation.get(skill.heroId) ?? 1;
-        this.line(skill.heroId, index);
-        this.variation.set(skill.heroId, index === 1 ? 2 : 1);
-      }
-      if (!shot) void this.play(skill.skillId === 'guanxing' ? 'chime' : 'cloth');
-    }
+    if (shot && shot.style !== 'heal' && shot.style !== 'halberd')
+      void this.play(SHOTS[shot.style], reduced ? 0 : flightDelay(events, shot, speed) / 1000);
+    if (skill && !shot) void this.play(skill.skillId === 'guanxing' ? 'chime' : 'cloth');
     for (const e of events) {
+      if (e.type === 'VFX_SHOT' && e.style === 'halberd')
+        void this.play('thunder', reduced ? 0 : flightDelay(events, e, speed) / 1000);
       if (e.type === 'DEATH') void this.play('low');
       if (e.type !== 'HEAL' && e.type !== 'DEFENSE' && e.type !== 'DAMAGE') continue;
-      const cue = e.type === 'HEAL' ? 'chime' :
-        e.type === 'DEFENSE' ? ({ dodge: 'cloth', guard: 'clang', counter: 'strike' } as const)[e.outcome] :
-        e.isHpLoss ? 'low' : 'hit';
-      void this.play(cue, reduced ? 0 : impactDelay(events, e.targetId, speed) / 1000);
+      const cue =
+        e.type === 'HEAL'
+          ? 'chime'
+          : e.type === 'DEFENSE'
+            ? ({ dodge: 'cloth', guard: 'clang', counter: 'strike' } as const)[e.outcome]
+            : e.isHpLoss
+              ? 'low'
+              : 'hit';
+      void this.play(cue, reduced ? 0 : impactDelay(events, e.targetId, speed, e) / 1000);
     }
   }
 }

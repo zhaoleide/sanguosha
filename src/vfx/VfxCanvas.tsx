@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { GameEvent } from '../engine/types';
-import { impactDelay } from './timing';
+import { flightDelay, impactDelay } from './timing';
 import { impact, type Impact } from './impacts';
 import { cardArt, preloadMotif } from './motifs';
 import type { Point } from './paint';
@@ -49,7 +49,9 @@ function timeline(canvas: HTMLCanvasElement) {
     clips = clips.filter(clip => now < clip.start + clip.duration);
     for (const { ev, start, duration } of clips) {
       if (now < start) continue;
-      const t = (now-start)/duration;
+      const time = (now-start)/duration;
+      const t = ev.type === 'DAMAGE' && ev.charged
+        ? time < .11 ? time : time < .25 ? .11 : .11 + (time - .25) * .89 / .75 : time;
       c.save();
       c.lineCap = 'round';
       if (ev.type === 'VFX_SHOT') {
@@ -70,7 +72,8 @@ function timeline(canvas: HTMLCanvasElement) {
         if (ev.type === 'LOG' || ev.type === 'DEATH') continue;
         if (ev.type === 'CARD_SHOWCASE' && (ev.reveal || !cardArt[ev.effectiveName] ||
           events.some(e => e.type === 'SKILL_CUTIN' && e.actorId === ev.actorId))) continue;
-        const delay = 'targetId' in ev ? impactDelay(events, ev.targetId, speed) : 0;
+        const delay = ev.type === 'VFX_SHOT' ? flightDelay(events, ev, speed)
+          : 'targetId' in ev ? impactDelay(events, ev.targetId, speed, ev) : 0;
         const duration = ev.type === 'VFX_SHOT' ? trailDuration : ev.type === 'SKILL_CUTIN' && ev.major ? 870 : 565;
         clips.push({ ev, start: now + delay, duration: duration / speed });
       }

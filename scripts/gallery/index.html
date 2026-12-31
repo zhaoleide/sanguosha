@@ -1,0 +1,46 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#07191e"><link rel="icon" href="data:,">
+<title>云阙三国 · 动态图鉴</title>
+<style>%%STYLE%%</style></head><body>
+<div id="book">
+<button id="shade" aria-label="回到立绘"></button>
+<aside id="catalog" aria-label="武将">
+<header><div class="brand"><h1>云阙三国</h1><span class="stamp">动态<br>图鉴</span></div><button id="closeMenu" title="关闭选将"></button></header>
+<label class="search"><i id="lens"></i><input id="find" placeholder="搜索武将、皮肤或动作" type="search" aria-label="搜索武将、皮肤或动作" autocomplete="off"></label>
+<nav class="filters" id="houses" aria-label="按势力筛选"></nav>
+<nav id="list" aria-label="武将列表"></nav>
+<div class="side-foot"><span id="count"></span><button id="notice">使用许可</button></div>
+</aside>
+<main>
+<div class="head">
+<div class="identity"><button id="toggle" title="选将" aria-controls="catalog" aria-expanded="false"></button><span id="clan"></span><b id="hero"></b><span id="name"></span></div>
+<div class="toolbar">
+<button id="still" title="按住查看原画"><span>按住看原画</span></button>
+<button id="auto" aria-pressed="false" title="自动巡览"><span>自动巡览</span></button>
+<button id="full" title="全屏"></button>
+</div>
+</div>
+<div id="stage">
+<img id="haze" alt="">
+<div id="mat"><img id="original" alt=""></div>
+<button id="prev" class="arrow" title="上一套"></button><button id="next" class="arrow" title="下一套"></button>
+<div role="status" id="status"></div>
+</div>
+<section id="ctrl" aria-label="演绎控制">
+<div class="ctrls">
+<div class="commands">
+<button id="play" title="暂停"></button>
+<input id="seek" title="拖动查看动作，逗号和句号可逐帧查看" type="range" aria-label="动作进度" min="0" max="8" value="0" step="0.001" style="--percent:0%">
+<span class="time"><span id="now">0.0</span><span>/</span><span id="duration">8.0 秒</span></span>
+</div>
+<div class="operations">
+<select id="speed" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1.0×</option><option value="1.5">1.5×</option></select>
+<button id="action" title="演绎"><b id="move">演绎</b></button>
+</div>
+</div>
+</section>
+<nav id="film" class="film" aria-label="选择皮肤"></nav>
+</main>
+</div>
+<dialog id="policy"><pre>%%LICENSE%%</pre><form method="dialog"><button>返回</button></form></dialog>
+%%IMAGES%%
+<script>%%APP%%</script></body></html>

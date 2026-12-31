@@ -1,3 +1,4 @@
+import { assetUrl } from '../assets';
 import { Info } from 'lucide-react';
 import { CARD_META, formatRank, isRedSuit, SUIT_LABEL, SUIT_SYMBOL } from '../engine/cards';
 import type { CardInstance, CardName } from '../engine/types';
@@ -38,7 +39,7 @@ export function CardArt({ name }: { name: CardName }) {
     : slot < 28 ? ['arsenal', 16, 3] as const : ['campaign', 28, 4] as const;
   const index = slot - first;
   return <span className="card-art" style={{
-    backgroundImage: 'url(./assets/cards/' + sheet + '.webp)',
+    backgroundImage: 'url(' + assetUrl('./assets/cards/' + sheet + '.webp') + ')',
     backgroundSize: '400% ' + (rows * 100) + '%',
     backgroundPosition: (index % 4 * 100 / 3) + '% ' + (Math.floor(index / 4) * 100 / (rows - 1)) + '%',
   }} />;
@@ -49,6 +50,7 @@ interface Props {
   playable?: boolean;
   stored?: boolean;
   selected?: boolean;
+  selectionOrder?: number;
   effective?: CardName;
   conversionHint?: string;
   hongyanActive?: boolean;
@@ -58,7 +60,7 @@ interface Props {
 }
 
 export function PlayingCard({ card, stored, playable = true, selected, effective = card.asDelayedTrick ?? card.name,
-  conversionHint, hongyanActive, onClick, staticFace, play }: Props) {
+  conversionHint, hongyanActive, onClick, staticFace, play, selectionOrder }: Props) {
   const open = usePanel();
   const inspect = () => open({ kind: 'card', card, effective, play });
   const meta = CARD_META[effective];
@@ -68,7 +70,7 @@ export function PlayingCard({ card, stored, playable = true, selected, effective
   const purpose = converted ? CARD_META[card.name].title.split(' ')[0] + ' → ' + title : art[effective][1];
   const hongyan = hongyanActive && card.suit === 'spade';
   const label = [stored && '木牛储牌', SUIT_LABEL[card.suit], formatRank(card.rank), CARD_META[card.name].title,
-    converted && '转为' + title, hongyan && '红颜视为红桃', conversionHint].filter(Boolean).join(' ');
+    converted && '转为' + title, hongyan && '红颜视为红桃', conversionHint, selectionOrder && '第' + selectionOrder + '张'].filter(Boolean).join(' ');
   const body = <>
     <span className={'rank' + (red ? ' red' : '')}>{formatRank(card.rank)}<i>{SUIT_SYMBOL[card.suit]}</i></span>
     <span className="card-category">{stored ? '储牌' : meta.weaponRange ? '范围 ' + meta.weaponRange : category[meta.category]}</span>
@@ -79,7 +81,7 @@ export function PlayingCard({ card, stored, playable = true, selected, effective
       : <span className="card-purpose" data-long={purpose.length > 8}>{purpose}</span>}
   </>;
   return <div className={'playing-card ' + meta.category} data-stored={stored} data-card={card.name} data-card-id={card.id}
-    data-selected={!!selected} data-effective={effective} data-converted={converted}
+    data-selected={!!selected} data-order={selectionOrder} data-effective={effective} data-converted={converted}
     data-disabled={!playable} data-element={meta.element}>
     {staticFace ? <div className="card-paper">{body}</div> :
       <button type="button" className="card-paper" aria-label={play ? play + ' ' + label : label}

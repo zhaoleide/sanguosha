@@ -1,3 +1,4 @@
+import { assetUrl } from '../assets';
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, ImagePlus, Trash2 } from 'lucide-react';
 import { HEROES } from '../engine/heroes';
@@ -95,7 +96,7 @@ export function Wardrobe({ hero, close }: { hero: HeroId; close: () => void }) {
           touch.current = null;
           if (Math.abs(dx) > Math.max(45, Math.abs(dy) * 1.5)) step(dx < 0 ? 1 : -1);
         }}>
-        <img className="skin-haze" src={preview.face} alt="" />
+        <img className="skin-haze" src={assetUrl(preview.face)} alt="" />
         <Portrait key={preview.portrait} placement="gallery" skin={preview} alt={name + ' · ' + preview.name} />
         <button aria-label="上一款" onClick={() => step(-1)}><ChevronLeft /></button>
         <button aria-label="下一款" onClick={() => step(1)}><ChevronRight /></button>
@@ -108,7 +109,7 @@ export function Wardrobe({ hero, close }: { hero: HeroId; close: () => void }) {
         <div ref={gallery} role="group" aria-label="可选皮肤" className="skin-list">
           {list.map(skin => <button key={skin.id} aria-pressed={skin.id === preview.id}
             onClick={() => select(skin.id)} title={skin.name} aria-current={skin.id === active.id}>
-            <img src={skin.face} alt="" />
+            <img src={assetUrl(skin.face)} alt="" />
             <span>{skin.name}</span>
             {skin.motion && <small>动态</small>}
             {skin.id === active.id && <i aria-label="已使用"><Check /></i>}

@@ -5,15 +5,26 @@ import {
   emitVfx, flipJudgeCard, getHeroName, getPlayer, hasHero, strikeStyle, type EngineStepContext as Context,
 } from './rules';
 import { onPlay, trigger } from './powers';
+import { strikeTerms } from './combatGuide';
+import { spearCount } from './mythState';
 import type { CardInstance, CardName, DamageFrame, GameState, PlayerState as Player, ShaFrame } from './types';
 
 export function attack(
-  ctx: Context, p: Player, card: CardInstance, name: CardName, targets: string[],
-  options: { forced?: boolean; colorless?: boolean } = {}
+  ctx: Context, p: Player, card: CardInstance | undefined, name: CardName, targets: string[],
+  options: { forced?: boolean; colorless?: boolean; free?: boolean } = {}
 ) {
-  if (!options.forced) {
+  const colorless = !card || options.colorless;
+  if (card && !options.forced) {
     onPlay(ctx, p, name, card, options.colorless);
-    p.shaUsedCount++;
+    if (!options.free) p.shaUsedCount++;
+    if (p.myth.wingOwner) {
+      const ownerId = p.myth.wingOwner;
+      const owner = getPlayer(ctx.state, ownerId);
+      if (owner.alive && hasHero(owner, 'shen_xiaoqiao')) {
+        delete p.myth.wingOwner;
+        ctx.state.stack.push({ type: 'PHOENIX', sourceId: p.id, targetId: targets[0], ownerId });
+      }
+    }
     if (hasHero(p, 'zhangfei')) {
       if (p.shaUsedCount === 2) {
         trigger(ctx, p, 'duanhe', '摸两张牌', true);
@@ -21,29 +32,40 @@ export function attack(
       } else if (p.shaUsedCount > 2) emitCutin(ctx, p, 'paoxiao', false);
     }
   }
-  const damageAmount = p.jiuActive ? 2 : 1;
+  if (hasHero(p, 'shen_zhaoyun') && ctx.state.players[ctx.state.turnIndex] === p) {
+    const before = spearCount(p);
+    for (const id of targets) p.turnUses['spear:' + id] = true;
+    const count = spearCount(p);
+    const bonus = Math.floor(count / 2) - Math.floor(before / 2);
+    if (bonus) {
+      drawCards(ctx, p, bonus);
+      trigger(ctx, p, 'qijin', '龙枪转战' + count + '席，摸' + bonus + '张牌');
+    }
+  }
+  const terms = strikeTerms(ctx.state, p, card, name, colorless);
+  if (terms.name !== name) emitLog(ctx, '东风卷刃，普通杀化为火杀。', 'highlight');
+  name = terms.name;
+  const { damageAmount, double, redBlade, ignoreArmor, element } = terms;
   p.jiuActive = false;
-  const element = CARD_META[name].element ?? 'normal';
-  const double = hasHero(p, 'lubu');
-  const redBlade = !options.colorless && hasHero(p, 'guanyu') && isRedSuit(effectiveSuit(p, card));
-  const ignoreArmor = redBlade || p.equips.weapon?.name === 'qinggang_sword';
   if (redBlade) trigger(ctx, p, 'chixin', '红色杀无视防具');
   if (double) emitCutin(ctx, p, 'wushuang');
   const victims = targets.map(id => getPlayer(ctx.state, id));
   const title = CARD_META[name].title;
   const names = victims.map(getHeroName).join('、');
-  emitShowcase(ctx, p, card, title + ' → ' + names, name);
+  if (card) emitShowcase(ctx, p, card, title + ' → ' + names, name);
   emitLog(ctx, getHeroName(p) + ' 对 ' + names + ' 出【' + title + '】' +
     (damageAmount > 1 ? '（酒助锋芒，伤害+1）' : '') + '！', 'danger');
   for (const target of victims) {
     adjustHostility(ctx.state, p.id, target.id, 'attack');
-    emitVfx(ctx, p.id, target.id, strikeStyle(p, element));
+    const style = !card && element === 'fire' ? 'phoenix' :
+      hasHero(p, 'shen_zhaoyun') ? 'spear' : p.myth.preyId === target.id ? 'fang' : strikeStyle(p, element);
+    emitVfx(ctx, p.id, target.id, style, damageAmount > 1);
   }
   for (const target of victims.reverse()) {
     ctx.state.stack.push({
       type: 'RESOLVE_SHA', sourceId: p.id, targetId: target.id, shaCard: card,
       virtualName: name, element, damageAmount, shansNeeded: double ? 2 : 1,
-      shansProvided: 0, ignoreArmor, colorless: options.colorless, triedLiuli: false,
+      shansProvided: 0, ignoreArmor, colorless, triedLiuli: false,
       triedEightTrigrams: false, triedHujia: false, hujiaCandidates: [],
     });
   }
@@ -58,7 +80,7 @@ export function hitOf(top: ShaFrame): DamageFrame {
   return {
     type: 'RESOLVE_DAMAGE', sourceId: top.sourceId, targetId: top.targetId,
     amount: top.damageAmount, element: top.element, causeCard: top.shaCard,
-    isShaHit: true, ignoreArmor: top.ignoreArmor,
+    isShaHit: true, ignoreArmor: top.ignoreArmor, charged: top.damageAmount > 1,
   };
 }
 

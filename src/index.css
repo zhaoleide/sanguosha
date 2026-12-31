@@ -5,6 +5,9 @@
 @import "./styles/effects.css";
 @import "./styles/skins.css";
 @import "./styles/campaign.css";
+@import "./styles/myth.css";
+@import "./styles/combat.css";
+@import "./styles/modes.css";
 
 @font-face {
   font-family: "Yunque Brush";
@@ -13,6 +16,7 @@
 }
 :root {
   --brush: "Yunque Brush", var(--title);
+  --valley-small: url(/assets/valley-sm.webp);
   --title: "STKaiti", "Kaiti SC", "KaiTi", "楷体", "STSong", "Songti SC", "Noto Serif CJK SC", serif;
   --serif: "Songti SC", "STSong", "Noto Serif CJK SC", "SimSun", serif;
   --font: "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
@@ -103,7 +107,7 @@ h1, h2, h3 { font-family: var(--title); letter-spacing: .06em; font-weight: 700 
   .topbar nav { gap: 3px }
   .topbar nav button span, .in-battle .brand span { display: none }
   .topbar nav .icon-button { border-color: transparent }
-  .world::before { background-image: url(/assets/valley-sm.webp) }
+  .world::before { background-image: var(--valley-small) }
 }
 @media(max-width: 525px) {
   .in-battle .brand, .in-lobby .mode { display: none }

@@ -1,3 +1,4 @@
+import { assetUrl } from '../../assets';
 export interface Scene {
   draw: (seconds: number, elapsed?: number) => void;
   dispose: () => void;
@@ -5,7 +6,7 @@ export interface Scene {
 
 export async function loadImage(src: string) {
   const image = new Image();
-  image.src = src;
+  image.src = assetUrl(src);
   await image.decode();
   return image;
 }

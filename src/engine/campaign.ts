@@ -1,5 +1,6 @@
 import { CARD_META, SUIT_LABEL } from './cards';
 import { axeCost } from './attacks';
+import { unchain } from './mythState';
 import { afterHit } from './powers';
 import {
   adjustHostility, canRespondWithCard, drawCards, drawOneFromDeck, effectiveDelayedName, effectiveSuit,
@@ -102,7 +103,8 @@ export function resolveCampaign(ctx: Context, f: CampaignFrame) {
   if (f.type === 'TRICK_PART') {
     switch (f.effect) {
       case 'tiesuo':
-        target.chained = !target.chained;
+        if (target.chained) unchain(target);
+        else target.chained = true;
         emitLog(ctx, getHeroName(target) + (target.chained ? '进入连环状态。' : '解除了连环。'), 'highlight');
         return;
       case 'jiedao':
@@ -143,7 +145,9 @@ export function resolveCampaign(ctx: Context, f: CampaignFrame) {
     state.stack.push(f);
     state.prompt = { type: 'CHOOSE_CARDS', reason: 'duel', playerId: target.id, targetId: source.id,
       title: (f.skillId === 'quhu' ? '驱虎' : '蝶狱') + ' · 拼点',
-      promptText: '选择一张手牌与' + getHeroName(source) + '比点数，点数相同你赢。双方的牌均弃置。', count: 1, cards: [...target.hand] };
+      promptText: '选择一张手牌与' + getHeroName(source) + '比点数，同点你赢。' + (f.skillId === 'dieyu'
+        ? '对方黑牌加3，最高13。若输，你的拼点牌归对方，你翻面入梦。'
+        : '双方的牌均弃置。'), count: 1, cards: [...target.hand] };
   } else if (f.type === 'AXE') {
     const cards = axeCost(source);
     if (cards.length < 2) return;

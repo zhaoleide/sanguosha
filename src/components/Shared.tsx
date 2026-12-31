@@ -1,13 +1,16 @@
+import { assetUrl } from '../assets';
 import { createContext, useContext, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { motifStyle, skillArtOf } from '../vfx/motifs';
+import type { MythId } from '../engine/mythPractice';
 import { FACTION_META } from '../engine/heroes';
 import type { CardInstance, CardName, Faction, HeroDef, HeroId } from '../engine/types';
 
 export type Panel =
-  | { kind: 'settings' | 'rules' | 'log' | 'leave' }
+  | { kind: 'settings' | 'rules' | 'log' | 'leave' | 'modeInfo' | 'boss' | 'journey' | 'restartJourney' }
   | { kind: 'hero' | 'skins'; heroId: HeroId }
+  | { kind: 'trial'; heroId: MythId }
   | { kind: 'card'; card: CardInstance; effective?: CardName; play?: string };
 
 export const PanelContext = createContext<(panel: Panel) => void>(() => {});
@@ -28,7 +31,7 @@ export function Dialog({ title, close, className = '', children, skill, art }: {
       onClick={e => { if (e.target === e.currentTarget) close?.(); }}>
       <div className="dialog-body">
         <header className="dialog-title" data-skill-heading={skill}>
-          {art && <img src={art.portrait} style={{ objectPosition: art.focus }} alt="" />}
+          {art && <img src={assetUrl(art.portrait)} style={{ objectPosition: art.focus }} alt="" />}
           <h2>{skill && <i aria-hidden="true" style={motifStyle(skillArtOf(skill)[0])} />}{title}</h2>
           {close && <button className="icon-button" onClick={close} aria-label="关闭"><X /></button>}
         </header>
@@ -39,6 +42,8 @@ export function Dialog({ title, close, className = '', children, skill, art }: {
 }
 
 export function Hp({ hp, max = hp }: { hp: number; max?: number }) {
+  if (max > 5) return <span className="life boss-hp" data-low={hp<=2} aria-label={'体力 '+hp+'/'+max}>
+    <i/>{hp}/{max}</span>;
   return <span className="life" aria-label={'体力 ' + hp + '/' + max} data-low={hp <= 1}>
     {Array.from({ length: max }, (_, i) => <i key={i} className={i >= hp ? 'empty' : ''} />)}
   </span>;

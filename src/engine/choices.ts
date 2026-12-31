@@ -1,3 +1,6 @@
+import { payPurge } from './landlord';
+import { dreamRank } from './mythState';
+import { answerMyth } from './mythFrames';
 import { effectiveSuit, cardLabel, drawCards, emitLog, emitShowcase, emitVfx, getHeroName,
   getPlayer, onLoseEquippedCard, pushToDiscard, removeEquipSlot, takeCard,
   type EngineStepContext as Context } from './rules';
@@ -19,6 +22,17 @@ export function choose(ctx: Context, p: Player, prompt: ChoicePrompt, ids: strin
   const [id] = ids;
   if (!top) return false;
   switch (prompt.reason) {
+    case 'purge':
+    case 'purgeCost':
+      if(!payPurge(ctx,p,ids))return false;
+      break;
+    case 'mirror':
+    case 'strings':
+    case 'embers':
+    case 'abyss':
+      if (top.type !== 'MYTH_OFFER' || top.reason !== prompt.reason || top.targetId !== p.id ||
+        !answerMyth(ctx, top, ids)) return false;
+      break;
     case 'wugu': {
       if (top.type !== 'FEAST') return false;
       const index = top.pool.findIndex(c => c.id === id);
@@ -57,19 +71,26 @@ export function choose(ctx: Context, p: Player, prompt: ChoicePrompt, ids: strin
       const source = getPlayer(state, top.sourceId);
       const a = takeCard(source, top.offeredId);
       const b = takeCard(p, id);
-      const won = a.rank > b.rank;
+      const rank = top.skillId === 'dieyu' ? dreamRank(a) : a.rank;
+      const won = rank > b.rank;
       const winner = won ? source : p;
       const loser = won ? p : source;
       emitShowcase(ctx, source, a, '发起拼点', a.name, 'hand');
       emitShowcase(ctx, p, b, '应战拼点', b.name, 'hand');
-      emitLog(ctx, getHeroName(source) + cardLabel(a) + '与' + getHeroName(p) + cardLabel(b) +
+      const bonus = rank > a.rank ? '（梦蝶加至' + rank + '点）' : '';
+      emitLog(ctx, getHeroName(source) + cardLabel(a) + bonus + '与' + getHeroName(p) + cardLabel(b) +
         '拼点，' + getHeroName(winner) + '获胜。', 'highlight');
-      pushToDiscard(state, a, b);
+      pushToDiscard(state, a);
+      if (top.skillId === 'dieyu' && won) {
+        source.hand.push(b);
+        emitVfx(ctx, p.id, source.id, 'steal');
+      } else pushToDiscard(state, b);
       state.stack.pop();
       emitVfx(ctx, winner.id, loser.id, 'duel');
       if (top.skillId === 'dieyu' && won) {
-        p.faceDown = !p.faceDown;
-        emitLog(ctx, getHeroName(p) + (p.faceDown ? '翻至背面。' : '翻回正面。'));
+        p.faceDown = true;
+        p.myth.sleepOwner = source.id;
+        emitLog(ctx, getHeroName(p) + '翻面入梦，拼点牌被魔小乔夺走。若未被唤醒，其出牌阶段也将被窃走。', 'danger');
       } else {
         state.stack.push({ type: 'RESOLVE_DAMAGE', sourceId: top.skillId === 'dieyu' ? null : winner.id,
           targetId: loser.id, amount: 1, element: 'normal', isHpLoss: top.skillId === 'dieyu' });

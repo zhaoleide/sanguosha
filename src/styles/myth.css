@@ -1,0 +1,166 @@
+/* Hero forms keep the painting clear. The full rules open from the skill names. */
+.portrait-stage:is([data-house=shen],[data-house=mo]) .bio {
+  background: linear-gradient(0deg,#050e19e6 0%,#081524a8 65%,transparent);
+  padding-top: 26px;
+  color: #fff4dc;
+}
+.portrait-stage:is([data-house=shen],[data-house=mo]) .quote { color: #fff3cf; border-color: #ffdfa668 }
+.myth-intro > div { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+.myth-names { gap: .55em; white-space: nowrap; color: var(--tone); font: 600 clamp(19px,1.7vw,30px)/1.3 var(--title) }
+.myth-names strong { display: flex; gap: .55em; align-items: center; letter-spacing: .10em }
+.myth-names strong + strong::before { content: ""; display: block; margin-right: .1em; width: .23em; height: .23em; background: currentColor; rotate: 45deg }
+.myth-names svg { width: .82em; height: .82em }
+.myth-names:hover { color: white }
+.trial-start {
+  color: var(--tone); margin-left: auto; padding: 7px 17px; font: bold clamp(15px,1.15vw,21px)/1.2 var(--title);
+  border: 1px solid color-mix(in srgb,var(--tone) 70%,transparent); border-radius: 3px 12px;
+  background: linear-gradient(112deg,color-mix(in srgb,var(--tone) 19%,transparent),#0725337d);
+}
+.trial-start:hover { transform: translateY(-1px); box-shadow: 0 0 16px color-mix(in srgb,var(--tone) 24%,transparent) }
+.myth-intro p { margin: .5em 0 0; font: 500 clamp(15px,1.17vw,21px)/1.65 var(--serif); text-wrap: pretty }
+.dialog.trial { width: min(94vw,570px) }
+.trial .dialog-title { margin-bottom: 6px; padding-block: 10px }
+.trial .dialog-title img { width: 48px; height: 58px; border-radius: 4px 12px; object-fit: cover; border: 1px solid var(--trim) }
+.trial .dialog-title h2 { flex: 1; font-size: clamp(17px,4.3vw,26px); line-height: 1.25 }
+.trial .dialog-title h2::before { display: none }
+.trial-guide .trial-flavor { font: bold clamp(17px,3.7vw,22px)/1.5 var(--title); color: var(--tone); margin-top: 18px }
+.trial-guide ol { list-style: none; counter-reset: steps; margin: 14px 0; padding: 0; line-height: 1.66 }
+.trial-guide li { counter-increment: steps; display: flex; gap: 12px; margin: .6em 0 }
+.trial-guide li::before { content: counter(steps); flex: 0 0 24px; height: 24px; text-align: center; border: 1px solid var(--trim); border-radius: 50%; color: var(--gold); font: 600 15px/22px var(--serif) }
+.trial-guide p b, .myth-details p b { margin-right: .8em; white-space: nowrap }
+.trial-guide > p:not(.trial-flavor) { border-top: 1px solid var(--trim); padding-top: 12px; font-size: .95em }
+.trial-guide small { display: block; color: var(--muted); line-height: 1.65 }
+.trial footer { margin-top: 16px }
+.topbar .trial-link { font: 600 15px/1.2 var(--serif); color: var(--gold); border-bottom: 1px solid var(--trim) }
+.topbar .trial-link span { color: var(--muted) }
+.topbar .trial-link[data-cleared=true] {
+  color: #a9f8e5; border-color: #86dec293; text-shadow: 0 0 11px #47c9b376;
+}
+.myth-details { margin: 12px 20px 18px; padding: 5px 14px; background: var(--wash); border-left: 2px solid var(--trim) }
+.myth-details p { margin-block: 6px; font-size: 14px; line-height: 1.65 }
+.myth-details p b { color: var(--tone,var(--jade)) }
+.conditions button.omen { color: var(--tone); background: #061c24e8; box-shadow: 0 0 0 1px var(--tone); white-space: nowrap }
+.conditions button.omen[data-form=mo] { background: #300d21ee }
+.conditions button.omen:hover { color: white }
+.turn button.sky-name { border-radius: 2px 8px; border: 1px solid currentColor; padding: 3px .55em; font: 600 1em/1.2 var(--serif); color: #b4eeff; background: #123142ee }
+.turn button[data-sky=wind] { color: #ffe494; background: #682909 }
+.turn button[data-sky=storm] { color: #dbceff; background: #2a2152 }
+.battle[data-dream=true] .turn span { color: #e9a4ff; font-weight: 700 }
+.battle[data-weather=wind] .arena { box-shadow: inset 0 -16px 86px #f750261b }
+.battle[data-weather=storm] .arena { box-shadow: inset 0 32px 110px #a693ff1b }
+.battle[data-weather=mist] .arena { box-shadow: inset 0 -42px 160px #aff7ff26 }
+.battle[data-dream=true] .arena { box-shadow: inset 0 0 120px #b252c938 }
+:root[data-theme=celestial] :is(.myth-details, .trial-guide) [data-form=mo],
+:root[data-theme=celestial] .trial-guide[data-form=mo] { --tone: #9e205a }
+:root[data-theme=celestial] :is(.myth-details, .trial-guide) [data-form=shen],
+:root[data-theme=celestial] .trial-guide[data-form=shen] { --tone: #845217 }
+:root[data-theme=celestial] .battle[data-dream=true] .turn span { color: #6a247e }
+
+@media (max-width:1090px) {
+  .myth-names { font-size: 19px }
+  .myth-intro p { font-size: 15px }
+  .trial-start { padding: 6px 10px }
+}
+@media (max-width:950px) and (orientation:portrait), (max-width:700px), (max-height:610px) {
+  .myth-intro > div { gap: 6px }
+  .myth-names { font-size: clamp(15px,4.6vw,20px); gap: .46em }
+  .myth-intro p { font-size: 14px; line-height: 1.5; margin-top: 5px }
+  .trial-start { font-size: 14px; padding: 5px 9px; min-height: 31px }
+  .portrait-stage:is([data-house=shen],[data-house=mo]) .bio { padding-bottom: 8px; padding-top: 16px }
+  .topbar .trial-link { font-size: 13px }
+  .topbar .trial-link span { display: none }
+  .turn button.sky-name { padding: 2px .4em }
+}
+@media (max-width:380px), (max-height:500px) {
+  .trial footer { gap: 6px }
+  .trial footer button { padding: 6px 11px; font-size: 14px }
+  .myth-names { font-size: 15px }
+  .myth-intro p { font-size: 13px; line-height: 1.4 }
+  .myth-details { margin: 8px 14px 12px; padding-inline: 9px }
+  .myth-details p { font-size: 13px }
+  .topbar .trial-link { font-size: 12px }
+  .battle .skills { gap: 4px }
+}
+
+.skill-forecast { flex: 1 0 48%; align-self: center; padding: 6px 0; font: 600 15px/1.55 var(--serif); color: var(--jade); text-wrap: pretty }
+.campaign-picker footer:has(.skill-forecast) { background: linear-gradient(transparent,var(--panel) 16px); row-gap: 2px }
+@media (max-width:620px) {
+  .skill-forecast { flex-basis: 100%; font-size: 13px }
+  .campaign-picker footer:has(.skill-forecast) { margin-top: 4px; padding-top: 10px }
+}
+
+/* Cinematic name seals. All local timing follows game speed and is skipped
+   entirely when motion is reduced or the user fast-forwards. */
+.played:has(.cut-in[data-myth]) { z-index: 7 }
+.cut-in[data-myth] {
+  --metal: #ffd677; --paper-ink: #081e31;
+  animation-duration: calc(1.55s * var(--tempo));
+}
+.cut-in[data-myth=mo] { --metal: #ff7a97; --paper-ink: #1d061f }
+.cut-in[data-myth] .brush {
+  filter: drop-shadow(0 6px 4px #01111777) drop-shadow(0 0 10px color-mix(in srgb,var(--accent) 38%,transparent));
+}
+.cut-in[data-myth]::before {
+  position: absolute; content: ""; inset: 0% -3% -7% 3%;
+  background: radial-gradient(ellipse at 67% 55%,color-mix(in srgb,var(--accent) 24%,var(--paper-ink)),var(--paper-ink) 49%,transparent 80%);
+  mask-image: radial-gradient(ellipse closest-side,#000 70%,transparent);
+}
+.cut-in[data-myth] .lettering { top: 53%; left: 44%; rotate: -6deg }
+.cut-in[data-myth] .lettering b {
+  font-size: 20cqw;
+  background-image: linear-gradient(165deg,#fff 12%,#fff5dc 28%,var(--metal) 55%,#fff4ca 84%,var(--metal));
+}
+.cut-in[data-myth=mo] .lettering span { background: #740d39; color: #ffe5e4; box-shadow: inset 0 0 0 1px #ffafbd }
+.cut-in[data-myth] .ink-flare { bottom: 19%; left: 31%; width: 69%; rotate: -4deg }
+.cut-in[data-myth] .flash-art { left: -2%; height: 114%; top: -5%; animation-duration: calc(1.5s * var(--tempo)) }
+.myth-verse {
+  position: absolute; margin: 0; bottom: -3%; left: 0; width: 100%; padding: 2% 0;
+  font: bold clamp(11px,4.45cqw,25px)/1.1 var(--title); text-align: center; white-space: nowrap;
+  color: #fff4ce; text-shadow: 0 1px 2px #000,0 0 5px #000;
+  background: linear-gradient(90deg,transparent, #060612d4 14%, var(--paper-ink) 50%,#050510d4 86%,transparent);
+  animation: crest-word calc(.37s * var(--tempo)) calc(.08s * var(--tempo)) both;
+}
+.myth-crest {
+  color: var(--accent); position: absolute; right: -3%; top: -14%; width: 49%; aspect-ratio: 1;
+  filter: drop-shadow(0 0 4px color-mix(in srgb,var(--accent) 75%,transparent));
+  background: radial-gradient(closest-side,color-mix(in srgb,var(--accent) 18%,var(--paper-ink)),transparent);
+  animation: crest-rise calc(1.54s * var(--tempo)) both;
+}
+.myth-crest .foil { fill: currentColor; fill-opacity: .73; stroke: #fff7d8; stroke-width: .9 }
+.myth-crest .spark-white { fill: #fffbd2; stroke: #fffefa }
+.myth-crest .ripple { fill: currentColor; fill-opacity: .2 }
+.myth-crest .crest-rim { animation: turn-rim calc(1.5s * var(--tempo)) ease-out both }
+.myth-crest .turn-back { animation: reverse-ring calc(1.52s * var(--tempo)) cubic-bezier(.25, .77, .2, .93) both }
+.myth-crest .turn-forward { animation: reverse-ring calc(1.5s * var(--tempo)) ease-in reverse both }
+.myth-crest .moonrise { fill: #eefcff; animation: waxing calc(1.34s * var(--tempo)) ease-out both }
+.myth-crest .split { animation: break-glass calc(.88s * var(--tempo)) calc((.37s + .035s * var(--i)) * var(--tempo)) both }
+.myth-crest .plunge { animation: plunge calc(.58s * var(--tempo)) calc((.06s + .069s * var(--i)) * var(--tempo)) both }
+.myth-crest .maw { animation: jaws calc(.67s * var(--tempo)) ease-in-out both; fill: var(--accent); fill-opacity: .22 }
+.myth-crest .burn { animation: surging calc(.52s * var(--tempo)) calc(.036s * var(--tempo) * var(--i)) alternate 3 both; fill: #ff5d35 }
+.myth-crest .draw-stars { stroke-dasharray: 285; animation: constellation calc(.83s * var(--tempo)) ease-out both }
+.myth-crest .shine { animation: lighting-star calc(.32s * var(--tempo)) calc(.064s * var(--tempo) * var(--i)) both }
+.myth-crest .thread { animation: pull-thread calc(.94s * var(--tempo)) calc(.053s * var(--tempo) * var(--i)) both }
+.myth-crest .wing { animation: wing-beat calc(.64s * var(--tempo)) alternate 3 both }
+.myth-crest .butterfly { animation: open-wings calc(.39s * var(--tempo)) alternate 4 both }
+@keyframes crest-rise {
+  0% { opacity: 0; transform: translate(-35%,20%) scale(.2) }
+  24% { opacity: 1; transform: scale(1.04) }
+  70% { opacity: .87; transform: scale(1) }
+  100% { opacity: .36; transform: translate(6%,0) scale(1.1) }
+}
+@keyframes crest-word { from { opacity: 0; translate: 12% 0; letter-spacing: -.1em } }
+@keyframes turn-rim { from { transform: rotate(-68deg) } to { transform: rotate(22deg) } }
+@keyframes reverse-ring { from { transform: rotate(220deg) } to { transform: rotate(-20deg) } }
+@keyframes waxing { 0%,18% { fill-opacity: 0 } 64%,90% { fill-opacity: .8 } to { fill-opacity: .16 } }
+@keyframes break-glass { 0%,20% { transform: none } 55% { transform: translateY(-14px) rotate(4deg) } 100% { transform: translateY(-40px) rotate(8deg); opacity: 0 } }
+@keyframes plunge { 0% { transform: translateY(-84px); opacity: 0 } 54% { transform: translateY(9px) } 100% { transform: none } }
+@keyframes jaws { 0%,17% { transform: translateX(-23px) rotate(-12deg) } 71% { transform: translateX(6px) } }
+@keyframes surging { from { transform: scaleY(.69) } to { transform: scaleY(1.15) } }
+@keyframes constellation { from { stroke-dashoffset: 285 } to { stroke-dashoffset: 0 } }
+@keyframes lighting-star { from { transform: scale(.05) } 64% { transform: scale(1.5) } }
+@keyframes pull-thread { 0% { transform: translateY(-70px) } 54% { transform: translateY(17px) } 67% { transform: translateY(-8px) } }
+@keyframes wing-beat { from { transform: rotate(-40deg) scale(.74) } to { transform: rotate(9deg) } }
+@keyframes open-wings { from { transform: scaleX(.21) } to { transform: scaleX(1) } }
+@media (max-height: 540px) and (min-width:526px), (max-width:360px) {
+  .myth-verse { font-size: min(4.6cqw,13px) }
+}

@@ -48,3 +48,24 @@ export function table(heroId: HeroId = 'zhaoyun') {
   };
   return { p, act, use, useAs, pick, respond, choose, skill, end, get state(): GameState { return state; } };
 }
+
+export function checkZones(s: GameState, key: string) {
+  const owned: CardInstance[] = [...s.drawPile, ...s.discardPile];
+  for (const p of s.players) {
+    owned.push(...p.hand, ...p.stars, ...p.stored, ...p.judges);
+    for (const c of Object.values(p.equips)) if (c) owned.push(c);
+    if (!p.alive && (p.hand.length || p.judges.length || p.stars.length || p.stored.length || Object.values(p.equips).some(Boolean))) {
+      throw new Error('阵亡角色仍持有牌 ' + p.heroId + ' ' + key);
+    }
+    if (p.stored.length && !p.equips.treasure) throw new Error('储牌丢失宝物 ' + key);
+  }
+  for (const f of s.stack) {
+    if (f.type === 'FEAST') owned.push(...f.pool);
+    if (f.type === 'GUANXING_PROMPT') owned.push(...f.cards);
+    if (f.type === 'RESOLVE_DELAYED_JUDGE') owned.push(f.trickCard);
+    if (f.type === 'ASK_WUXIE' && f.onResolvedFrame.type === 'RESOLVE_DELAYED_JUDGE') owned.push(f.trickCard);
+  }
+  const count = s.edition === 'classic' ? 109 : 161;
+  if (owned.length !== count || new Set(owned.map(c => c.id)).size !== count)
+    throw new Error(key + ' 牌数异常 ' + owned.length + '/' + count);
+}

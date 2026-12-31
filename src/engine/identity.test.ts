@@ -2,28 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { computeAiAction } from './ai';
 import { applyAction, createGame } from './gameEngine';
 import { HERO_LIST } from './heroes';
-import type { CardInstance, GameState, RoleId } from './types';
-
-function checkZones(s: GameState, key: string) {
-  const owned: CardInstance[] = [...s.drawPile, ...s.discardPile];
-  for (const p of s.players) {
-    owned.push(...p.hand, ...p.stars, ...p.stored, ...p.judges);
-    for (const c of Object.values(p.equips)) if (c) owned.push(c);
-    if (!p.alive && (p.hand.length || p.judges.length || p.stars.length || p.stored.length || Object.values(p.equips).some(Boolean))) {
-      throw new Error('阵亡角色仍持有牌 ' + p.heroId + ' ' + key);
-    }
-    if (p.stored.length && !p.equips.treasure) throw new Error('储牌丢失宝物 ' + key);
-  }
-  for (const f of s.stack) {
-    if (f.type === 'FEAST') owned.push(...f.pool);
-    if (f.type === 'GUANXING_PROMPT') owned.push(...f.cards);
-    if (f.type === 'RESOLVE_DELAYED_JUDGE') owned.push(f.trickCard);
-    if (f.type === 'ASK_WUXIE' && f.onResolvedFrame.type === 'RESOLVE_DELAYED_JUDGE') owned.push(f.trickCard);
-  }
-  const count = s.edition === 'classic' ? 109 : 161;
-  if (owned.length !== count || new Set(owned.map(c => c.id)).size !== count)
-    throw new Error(key + ' 牌数异常 ' + owned.length + '/' + count);
-}
+import { card, checkZones, seeded, table } from './testTable';
+import type { RoleId } from './types';
 
 const roles: RoleId[] = ['monarch', 'loyalist', 'rebel', 'renegade'];
 describe('扩展身份局完整对战', () => {
@@ -47,4 +27,37 @@ describe('扩展身份局完整对战', () => {
       expect(state.players.every(p => p.roleRevealed)).toBe(true);
     }
   }, 30000);
+});
+
+it('张辽与护盾对手单挑时留住可用的酒杀，不用它们发动突袭', () => {
+  const t = table('zhangliao');
+  for (const p of t.state.players.slice(2)) p.alive = false;
+  const wine = card('jiu');
+  const sha = card('sha');
+  t.p(0).hand = [wine, sha];
+  t.p(1).shield = 1;
+  t.p(1).hand = [card('guohe')];
+  const move = computeAiAction(t.state);
+  expect(move).toMatchObject({ type: 'USE_CARD', cardId: wine.id });
+  t.act(move);
+  expect(computeAiAction(t.state)).toMatchObject({ type: 'USE_CARD', cardId: sha.id });
+});
+
+it('单挑时受伤的星彩不牺牲进攻牌来获得回合末已有的护盾', () => {
+  const t = table('xingcai');
+  for (const p of t.state.players.slice(2)) p.alive = false;
+  const sha = card('sha');
+  t.p(0).hp = 2;
+  t.p(0).hand = [sha];
+  expect(computeAiAction(t.state)).toMatchObject({ type: 'USE_CARD', cardId: sha.id });
+});
+
+it('魔貂蝉八人经典局不会在张辽和星彩的残局长期僵持', () => {
+  const rng = seeded(2814623352);
+  let { state } = createGame({ humanHeroId: 'mo_diaochan', preferredRole: 'rebel', seatCount: 8, edition: 'classic', rng });
+  for (let i = 0; i < 3000 && !state.winner; i++) {
+    state = applyAction(state, computeAiAction(state), rng).state;
+    checkZones(state, '张辽与星彩残局');
+  }
+  expect(state.winner).toBeTruthy();
 });

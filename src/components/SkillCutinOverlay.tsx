@@ -1,7 +1,10 @@
+import { assetUrl } from '../assets';
 import { type CSSProperties, useLayoutEffect, useState } from 'react';
 import { HEROES } from '../engine/heroes';
 import type { GameEvent } from '../engine/types';
 import { motifStyle, skillArtOf } from '../vfx/motifs';
+import { isMyth } from '../engine/mythPractice';
+import { MythCrest } from './MythCrest';
 import { Portrait } from './Portrait';
 import { useSkins } from '../skins/SkinProvider';
 
@@ -20,18 +23,20 @@ export function SkillCutinOverlay({ incoming, played }: { incoming?: Skill; play
   const hero = HEROES[skill.heroId];
   const skin = current(hero.id);
   const [motif, accent] = skillArtOf(skill.skillId);
-  return <div key={skill.id} className="cut-in" data-skill={skill.skillId} data-paired={paired}
+  const myth = isMyth(hero.id) ? hero.id : undefined;
+  return <div key={skill.id} className="cut-in" data-myth={myth && hero.faction} data-skill={skill.skillId} data-paired={paired}
     onAnimationEnd={e => { if (e.target === e.currentTarget) finish(skill.id); }}
     style={{ '--accent': accent } as CSSProperties} aria-hidden="true">
     <div className="brush" />
-    <div className="flash-art" style={{ backgroundImage: 'url(' + skin.face + ')' }}>
+    <div className="flash-art" style={{ backgroundImage: 'url(' + assetUrl(skin.face) + ')' }}>
       <Portrait placement="cutin" skin={skin} alt="" />
     </div>
-    <div className="emblem" style={motifStyle(motif)} />
+    {myth ? <MythCrest hero={myth} /> : <div className="emblem" style={motifStyle(motif)} />}
     <div className="lettering">
       <span>{hero.name}</span>
       {Array.from(skill.skillName, (ch, i) => <b key={i}>{ch}</b>)}
     </div>
     <div className="ink-flare" />
+    {myth && <p className="myth-verse">{skill.quote}</p>}
   </div>;
 }

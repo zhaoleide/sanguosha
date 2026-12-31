@@ -1,6 +1,8 @@
+import { assetUrl } from '../assets';
 import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, Sparkles } from 'lucide-react';
 import type { Scene } from '../skins/motion/renderer';
+import { gestureTime } from '../skins/motion/timing';
 import type { Skin } from '../skins/catalog';
 import { useSkins } from '../skins/SkinProvider';
 
@@ -14,7 +16,8 @@ interface Props {
 export function Portrait({ skin, alt, placement, covered }: Props) {
   const { reduced, animate, setAnimate } = useSkins();
   const [failed, setFailed] = useState(false);
-  const [ready, setReady] = useState(false);
+  const [title, setTitle] = useState('');
+  const [acting, setActing] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const perform = useRef<() => void>(() => {});
   const { motion: hero, portrait, id } = skin;
@@ -36,7 +39,7 @@ export function Portrait({ skin, alt, placement, covered }: Props) {
     async function start(el: HTMLCanvasElement) {
       const { prepareScene } = await import('../skins/motion/scene');
       if (disposed || !hero) return;
-      const { image, mount } = await prepareScene(hero, id, portrait);
+      const { image, mount, title } = await prepareScene(hero, id, portrait);
       if (disposed) return;
       const aspect = image.naturalWidth / image.naturalHeight;
       let limit = cutin ? 540 : Math.max(image.naturalWidth, image.naturalHeight);
@@ -56,7 +59,13 @@ export function Portrait({ skin, alt, placement, covered }: Props) {
       scene = mount(el);
       let time = 0, last = 0, slow = 0;
       let actionStart = cutin ? -.32 : placement === 'detail' ? 0 : -Infinity;
-      perform.current = () => { if (time - actionStart > 2.4) actionStart = time; };
+      let playing = false;
+      perform.current = () => {
+        if (playing) return;
+        actionStart = time;
+        playing = true;
+        setActing(true);
+      };
       function tick(now: number) {
         if (!scene || disposed) return;
         const dt = now - last;
@@ -68,13 +77,18 @@ export function Portrait({ skin, alt, placement, covered }: Props) {
             resize();
           }
           if (last) time += Math.min(dt, 125) / 1000;
-          scene.draw(time, (time - actionStart) * (cutin ? 1.55 : 1));
+          const speed = cutin ? 1.55 : 1;
+          scene.draw(time * speed, (time - actionStart) * speed);
+          if (playing && time - actionStart >= gestureTime) {
+            playing = false;
+            setActing(false);
+          }
           last = now;
         }
         frame = requestAnimationFrame(tick);
       }
       scene.draw(0, cutin ? .32 * 1.55 : -actionStart);
-      setReady(true);
+      setTitle(title);
       frame = requestAnimationFrame(tick);
     }
     start(target).catch(fallback);
@@ -85,15 +99,16 @@ export function Portrait({ skin, alt, placement, covered }: Props) {
       target.removeEventListener('webglcontextlost', fallback);
       scene?.dispose();
       perform.current = () => {};
-      setReady(false);
+      setTitle('');
+      setActing(false);
     };
   }, [enabled, placement, hero, id, portrait, cutin, gallery]);
 
   const display = <>
-    <img className={className} src={skin.portrait} style={style} alt={alt}
+    <img className={className} src={assetUrl(skin.portrait)} style={style} alt={alt}
       fetchPriority={placement === 'lobby' ? 'high' : 'auto'} />
-    {enabled && <canvas className={gallery ? 'skin-art living-art' : 'living-art'} width={768} height={512}
-      data-ready={ready} aria-hidden="true" ref={canvas} style={style} />}
+    {enabled && <canvas key={portrait} className={gallery ? 'skin-art living-art' : 'living-art'} width={768} height={512}
+      data-ready={!!title} aria-hidden="true" ref={canvas} style={style} />}
   </>;
 
   if (placement === 'detail') return <div className="detail-art">{display}</div>;
@@ -101,7 +116,9 @@ export function Portrait({ skin, alt, placement, covered }: Props) {
     {display}
     {gallery && hero && <div className="motion-controls">
       {failed ? <span>此设备暂用静态立绘</span> : reduced ? <span>已开启减少动态效果</span> : <>
-        {ready && <button onClick={() => perform.current()}><Sparkles />演绎</button>}
+        {title && <button className="motion-play" disabled={acting} onClick={() => perform.current()}>
+          <Sparkles />演绎<small>{title}</small>
+        </button>}
         <button aria-pressed={animate} aria-label="动态皮肤" onClick={() => setAnimate(!animate)}>
           {animate ? <><Pause />静态</> : <><Play />动态</>}
         </button>

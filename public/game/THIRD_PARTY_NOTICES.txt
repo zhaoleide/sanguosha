@@ -114,3 +114,16 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+Mandarin speech
+---------------
+The cast-*.mp3 packs contain synthesized speech for the game's dialogue.
+The recordings were rendered offline with Kokoro-82M-v1.1-zh (hexgrad)
+and the ONNX conversion by onnx-community, then edited and mixed.
+Both model repositories list the Apache License, Version 2.0.
+The game distributes the rendered audio. No model weights or inference
+runtime are included and playback does not contact a speech service.
+
+https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh
+https://huggingface.co/onnx-community/Kokoro-82M-v1.1-zh-ONNX
+https://www.apache.org/licenses/LICENSE-2.0

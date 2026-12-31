@@ -1,4 +1,5 @@
 export const period = 9;
+export const gestureTime = 2.74;
 
 export function blinkAt(seconds: number) {
   for (const start of [1.22, 4.63, 7.86]) {

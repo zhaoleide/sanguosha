@@ -2,8 +2,12 @@ import {
   CARD_META, formatRank, isBlackSuit, isRedSuit, isShaCard,
   shuffleArray, SUIT_LABEL, SUIT_SYMBOL,
 } from './cards';
+import { blessing } from './journey';
+import { scenarioWinner, sideName } from './scenario';
+import { remember } from './counsel';
+import { breakPact, revokePowers } from './mythState';
 import {
-  HEROES, ROLE_META,
+  HEROES,
 } from './heroes';
 import {
   CardInstance, CardName, DamageElement, EquipSlot, GameEvent,
@@ -72,12 +76,23 @@ export function emitCutin(
   ctx: EngineStepContext,
   actor: PlayerState,
   skillId: string,
-  major = true
+  major = true,
+  verse?: string,
+  targetIds?: string[]
 ): void {
   if (actor.skillsLost || actor.silenced) return;
   const hero = HEROES[actor.heroId];
   const skill = hero.skills.find((s) => s.id === skillId);
   if (!skill) return;
+  if (ctx.state.scenario?.kind==='journey' && ctx.state.turnIndex===actor.seat &&
+      (actor.turnUses.marching || ctx.state.phase==='play') && !actor.turnUses.training) {
+    const count=blessing(ctx.state,actor,'training');
+    if(count) {
+      actor.turnUses.training=true;
+      drawCards(ctx,actor,count);
+      emitLog(ctx,'远征 · 精研，发动【'+skill.name+'】额外摸 '+count+' 张牌。','highlight');
+    }
+  }
   ctx.events.push({
     id: nextEventId(ctx),
     type: 'SKILL_CUTIN',
@@ -85,7 +100,8 @@ export function emitCutin(
     heroId: actor.heroId,
     skillId,
     skillName: skill.name,
-    quote: skill.quote,
+    ...(targetIds?.length && { targetIds }),
+    quote: verse ?? skill.quote,
     major,
   });
 }
@@ -99,7 +115,8 @@ export function emitVfx(
   ctx: EngineStepContext,
   fromId: string,
   toId: string,
-  style: VfxShotStyle
+  style: VfxShotStyle,
+  charged = false
 ): void {
   ctx.events.push({
     id: nextEventId(ctx),
@@ -107,6 +124,7 @@ export function emitVfx(
     fromId,
     toId,
     style,
+    ...(charged && { charged }),
   });
 }
 
@@ -193,6 +211,7 @@ export function getDistance(
   const cw = (i2 - i1 + n) % n;
   const ccw = (i1 - i2 + n) % n;
   let dist = Math.min(cw, ccw);
+  if(state.scenario?.kind==='siege'&&(alive[i1].role==='monarch'||alive[i2].role==='monarch'))dist=1;
   const from = alive[i1];
   const to = alive[i2];
   if (hasHero(from, 'machao')) dist -= 1;
@@ -249,7 +268,7 @@ export function getHandLimit(player: PlayerState, state?: GameState): number {
   if (state && player.role === 'monarch' && hasHero(player, 'yuanshao')) {
     limit += 2 * getOtherAlivePlayersInOrder(state, player.id).filter(p => HEROES[p.heroId].faction === 'qun').length;
   }
-  return limit;
+  return limit + (state ? blessing(state, player, 'supply') : 0);
 }
 
 export function playableCards(player: PlayerState): CardInstance[] {
@@ -692,6 +711,8 @@ export function adjustHostility(
   if (actorId === targetId) return;
   const actor = getPlayer(state, actorId);
   const target = getPlayer(state, targetId);
+  remember(state, target, actor, kind);
+  if(state.scenario)return;
   if (actor.role === 'monarch') return;
 
   if (target.role === 'monarch') {
@@ -751,6 +772,7 @@ export function maybeTriggerJizhi(
 }
 
 export function evaluateWinner(state: GameState): GameWinner | null {
+  if (state.scenario) return scenarioWinner(state);
   const monarch = state.players.find((p) => p.role === 'monarch');
   const alive = state.players.filter((p) => p.alive);
   if (!monarch) return null;
@@ -790,6 +812,14 @@ export function evaluateWinner(state: GameState): GameWinner | null {
   return null;
 }
 
+export function completeHunt(ctx: EngineStepContext, hunter: PlayerState) {
+  if (!hunter.alive || !hunter.myth.preyId || !hasHero(hunter, 'mo_zhaoyun')) return;
+  delete hunter.myth.preyId;
+  emitCutin(ctx, hunter, 'suoming');
+  emitLog(ctx, '【索命】猎物伏诛，骨龙挣断阴契。', 'highlight');
+  healPlayer(ctx, hunter, 2, '【索命】');
+}
+
 export function handlePlayerDeath(
   ctx: EngineStepContext,
   deadPlayer: PlayerState,
@@ -804,6 +834,7 @@ export function handlePlayerDeath(
     id: nextEventId(ctx),
     type: 'DEATH',
     playerId: deadPlayer.id,
+    killerId,
     role: deadPlayer.role,
   });
 
@@ -812,11 +843,14 @@ export function handlePlayerDeath(
     : '天命';
   emitLog(
     ctx,
-    `${getHeroName(deadPlayer)} 阵亡（身份亮出：【${ROLE_META[deadPlayer.role].label}】，击杀来源：${killerName}）！`,
+    `${getHeroName(deadPlayer)} 阵亡（身份亮出：【${sideName(ctx.state,deadPlayer)}】，击杀来源：${killerName}）！`,
     'danger'
   );
 
   pushToDiscard(ctx.state, ...deadPlayer.stored.splice(0), ...deadPlayer.stars.splice(0));
+  if (deadPlayer.myth.bloodOwner) breakPact(ctx.state, deadPlayer.myth.bloodOwner);
+  revokePowers(ctx.state, deadPlayer);
+  deadPlayer.myth = {};
   deadPlayer.chained = false;
   deadPlayer.faceDown = false;
   deadPlayer.shield = 0;
@@ -836,6 +870,13 @@ export function handlePlayerDeath(
     }
   }
 
+  // A dead quarry cannot remain marked, even under silence or on the
+  // winning strike. Resolve the hunt before the terminal cleanup.
+  for (const p of ctx.state.players) {
+    if (p.myth.preyId !== deadPlayer.id) continue;
+    if (hasHero(p, 'mo_zhaoyun') && !(hadDuanchang && killerId === p.id)) completeHunt(ctx, p);
+    else delete p.myth.preyId;
+  }
   const winner = evaluateWinner(ctx.state);
   if (winner) {
     for (const p of ctx.state.players) {
@@ -851,6 +892,10 @@ export function handlePlayerDeath(
     return;
   }
 
+  if(ctx.state.scenario?.kind==='landlord' && deadPlayer.role!=='monarch'){
+    const partner=ctx.state.players.find(p=>p.alive && p.role!=='monarch');
+    if(partner)ctx.state.stack.push({type:'LAND_RELIEF',playerId:partner.id});
+  }
   for (const p of ctx.state.players) {
     if (p.alive && hasHero(p, 'hetaihou')) {
       drawCards(ctx, p, 2);
@@ -864,6 +909,7 @@ export function handlePlayerDeath(
       // Cai Wenji Duanchang
       if (hadDuanchang && !killer.skillsLost) {
         killer.skillsLost = true;
+        revokePowers(ctx.state, killer);
         ctx.events.push({
           id: nextEventId(ctx),
           type: 'SKILL_CUTIN',
@@ -886,7 +932,7 @@ export function handlePlayerDeath(
         healPlayer(ctx, killer, 1, '【血契】');
         drawCards(ctx, killer, 1);
       }
-      if (deadPlayer.role === 'rebel') {
+      if (!ctx.state.scenario && deadPlayer.role === 'rebel') {
         drawCards(ctx, killer, 3);
         emitLog(
           ctx,

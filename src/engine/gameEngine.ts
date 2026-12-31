@@ -1,13 +1,13 @@
 import {
   buildDeck, CARD_META, isBlackSuit, isRedSuit, isShaCard,
-  shuffleArray, SUIT_LABEL,
+  SUIT_LABEL,
 } from './cards';
 import {
-  baseHero, FACTION_META, HEROES, HERO_LIST,
+  FACTION_META, HEROES,
 } from './heroes';
 import {
   CardInstance, EquipSlot, DeckEdition,
-  SeatCount, GameAction, GameEvent, GameState, HeroId,
+  SeatCount, Difficulty, GameAction, GameEvent, GameState, HeroId,
   PlayerState, ResolutionFrame, RoleId,
 } from './types';
 import {
@@ -21,7 +21,15 @@ import {
   pushTrickWithWuxie, buildTargetZoneOptions, playableCards, conversionsFor, takeCard,
   maxTargets, forcedTargets,
 } from './rules';
-import { initialStars, beginTurn, bonusDraw, finishTurn, onConvert, onDodge,
+import { resolveLandlord, grantRelief } from './landlord';
+import { blessing } from './journey';
+import { expeditionDamage, march, provisionArmy, startingCards } from './relics';
+import { foretell, besieged, resolveBoss } from './siege';
+import { opening,seating,seatLife,raidFor,type ScenarioSetup } from './scenario';
+import { blockedBy } from './combatGuide';
+import { prepareMyths, rewindMoon, interceptStrings, shareWound } from './mythHooks';
+import { resolveMyth } from './mythFrames';
+import { initialPowers, beginTurn, bonusDraw, finishTurn, onConvert, onDodge,
   onPlay, modifyDamage, spreadDamage, rescueSelf, onLoss } from './powers';
 import { asAttack, attack, axeCost, confirmAttack, hitOf, offerIce, showSpear, spearCards } from './attacks';
 import { lightning, resolveCampaign, useCampaignTrick, refuseAttack } from './campaign';
@@ -32,6 +40,8 @@ export * from './rules';
 export interface NewGameConfig {
   humanHeroId: HeroId;
   seatCount?: SeatCount;
+  difficulty?: Difficulty;
+  scenario?: ScenarioSetup;
   edition?: DeckEdition;
   preferredRole?: RoleId | 'random';
   rng?: () => number;
@@ -42,79 +52,21 @@ export function createGame(config: NewGameConfig): {
   events: GameEvent[];
 } {
   const rng = config.rng ?? Math.random;
-  const seats = config.seatCount ?? 5;
-  const edition = config.edition ?? (seats === 8 ? 'expanded' : 'classic');
-  const rolesPool: RoleId[] = [
-    'monarch',
-    'loyalist',
-    'rebel',
-    'rebel',
-    'renegade',
-  ];
-
-  if (seats === 8) rolesPool.push('loyalist', 'rebel', 'rebel');
-
-  let humanRole: RoleId;
-  if (config.preferredRole && config.preferredRole !== 'random') {
-    humanRole = config.preferredRole;
-  } else {
-    humanRole = rolesPool[Math.floor(rng() * rolesPool.length)];
-  }
-
-  const remainingRoles = [...rolesPool];
-  const rIdx = remainingRoles.indexOf(humanRole);
-  remainingRoles.splice(rIdx, 1);
-  const shuffledAiRoles = shuffleArray(remainingRoles, rng);
-
-  const families = new Set([baseHero(config.humanHeroId)]);
-  const availableAiHeroes = shuffleArray(
-    HERO_LIST.map((h) => h.id).filter((id) => id !== config.humanHeroId),
-    rng
-  ).filter(id => {
-    const base = baseHero(id);
-    if (families.has(base)) return false;
-    families.add(base);
-    return true;
-  });
-
-  // Reserve the preferred monarch before any earlier AI seat can take that hero.
-  const monarchCandidates: HeroId[] = (['caocao', 'sunquan', 'liubei', 'yuanshao'] as HeroId[]).filter(
-    (id) => id !== config.humanHeroId && availableAiHeroes.includes(id)
-  );
-  const pickedAiMonarch =
-    monarchCandidates.length > 0 && rng() < 0.65
-      ? monarchCandidates[Math.floor(rng() * monarchCandidates.length)]
-      : null;
-
-  if (humanRole !== 'monarch' && pickedAiMonarch) {
-    availableAiHeroes.splice(availableAiHeroes.indexOf(pickedAiMonarch), 1);
-  }
-
+  const {seats:plan,scenario}=seating(config,rng);
+  const seats=plan.length;
+  const edition=config.edition??(scenario||seats===8?'expanded':'classic');
   const players: PlayerState[] = [];
-  const allRoles: RoleId[] = [humanRole, ...shuffledAiRoles];
-
-  let aiHeroCursor = 0;
-  for (let seat = 0; seat < seats; seat++) {
-    const isHuman = seat === 0;
-    const role = allRoles[seat];
-    let heroId: HeroId;
-    if (isHuman) {
-      heroId = config.humanHeroId;
-    } else if (role === 'monarch' && pickedAiMonarch) {
-      heroId = pickedAiMonarch;
-    } else {
-      heroId = availableAiHeroes[aiHeroCursor++];
-    }
-
-    const hero = HEROES[heroId];
-    const maxHp = role === 'monarch' ? hero.maxHp + 1 : hero.maxHp;
+  for(let seat=0;seat<seats;seat++){
+    const isHuman=seat===0;
+    const {role,heroId}=plan[seat];
+    const maxHp=seatLife(scenario,seat,heroId,role);
 
     players.push({
       id: `p_${seat}`,
       seat,
       isHuman,
       role,
-      roleRevealed: role === 'monarch',
+      roleRevealed: !!scenario || role === 'monarch',
       guessedRole: 'unknown',
       heroId,
       hp: maxHp,
@@ -130,7 +82,7 @@ export function createGame(config: NewGameConfig): {
         treasure: null,
       },
       judges: [],
-      stored: [], stars: [], turnUses: {},
+      stored: [], stars: [], turnUses: {}, myth: {},
       chained: false, faceDown: false, silenced: false, awakened: false,
       limitedUsed: false, shield: 0, rage: 0,
       shaUsedCount: 0,
@@ -156,6 +108,8 @@ export function createGame(config: NewGameConfig): {
   const deck = buildDeck(rng, edition);
 
   const state: GameState = {
+    scenario,
+    difficulty: config.difficulty ?? 'standard',
     edition,
     round: 1,
     turnIndex: monarchIdx,
@@ -178,17 +132,19 @@ export function createGame(config: NewGameConfig): {
   };
 
   const ctx: EngineStepContext = { state, events: [], rng };
+  provisionArmy(ctx);
   for (const p of state.players) {
-    drawCards(ctx, p, 4);
+    drawCards(ctx,p,startingCards(ctx,p));
   }
-  for (const p of state.players) initialStars(ctx, p);
+  for (const p of state.players) initialPowers(ctx, p);
   const monarch = state.players[monarchIdx];
   emitLog(
     ctx,
-    `牌局开启！主公为 ${getHeroName(monarch)}（${FACTION_META[HEROES[monarch.heroId].faction].label}），其余${seats - 1}席暗置身份，各摸四张起始手牌。`,
+    scenario ? opening(state) : `牌局开启！主公为 ${getHeroName(monarch)}（${FACTION_META[HEROES[monarch.heroId].faction].label}），其余${seats - 1}席暗置身份，各摸四张起始手牌。`,
     'highlight'
   );
 
+  if (raidFor(state)) foretell(ctx);
   advanceEngine(ctx);
   return { state: ctx.state, events: ctx.events };
 }
@@ -205,7 +161,7 @@ function askHujia(state: GameState, frame: Extract<ResolutionFrame, { type: 'RES
     state.prompt = {
       type: 'ASK_RESPONSE_CARD', playerId: helper.id, needed: 'shan',
       sourceId: frame.sourceId, targetId: frame.targetId,
-      promptText: `主公 ${getHeroName(getPlayer(state, frame.targetId))} 发动【护驾】，是否替主公打出一张【闪】？`,
+      promptText: `${getHeroName(getPlayer(state, frame.targetId))} 发动【护驾】，是否代为打出一张【闪】？`,
     };
     return true;
   }
@@ -226,6 +182,23 @@ function advanceEngine(ctx: EngineStepContext): void {
     if (!top) break;
 
     switch (top.type) {
+      case 'BOSS_FORETELL':
+        ctx.state.stack.pop();
+        foretell(ctx,top.delayed);
+        break;
+      case 'LAND_RELIEF':
+      case 'LAND_PURGE':
+        resolveLandlord(ctx,top);
+        break;
+      case 'BLOOD_PACT':
+      case 'LINK_MIRRORS':
+      case 'SKY_STRIKE':
+      case 'MYTH_OFFER':
+      case 'DRAGON_RETURN':
+      case 'PHOENIX':
+        resolveMyth(ctx, top);
+        break;
+
       case 'FEAST':
       case 'TRICK_PART':
       case 'FORCE_SHA':
@@ -247,21 +220,7 @@ function advanceEngine(ctx: EngineStepContext): void {
         ctx.state.phase = top.phase;
 
         if (top.phase === 'prepare') {
-          player.shaUsedCount = 0;
-          player.extraShaAllowance = 0;
-          player.unlimitedRangeThisTurn = false;
-          player.guowuTriggeredThisTurn = false;
-          player.jiuActive = false;
-          player.jiuUsedThisTurn = false;
-          player.jieyinUsed = false;
-          player.fanjianUsed = false;
-          player.lijianUsed = false;
-          player.zhihengUsed = false;
-          player.qingnangUsed = false;
-          player.xuejiUsed = false;
-          player.longdanDrawsThisTurn = 0;
-          player.skipDrawPhase = false;
-          player.skipPlayPhase = false;
+          resetPlayFlags(player);
 
           emitLog(
             ctx,
@@ -272,10 +231,18 @@ function advanceEngine(ctx: EngineStepContext): void {
           top.phase = 'judge';
 
           if (!beginTurn(ctx, player)) {
+            resolveBoss(ctx,player,true);
             ctx.state.stack.pop();
-            pushNextAliveTurn(ctx);
+            if (ctx.state.dreamSeat !== undefined) {
+              const dreamer = ctx.state.players[ctx.state.turnIndex];
+              resetPlayFlags(dreamer);
+              ctx.state.stack.push({ type: 'TURN_FLOW', playerId: dreamer.id, phase: 'play' });
+            } else pushNextAliveTurn(ctx);
             break;
           }
+          march(ctx,player);
+          resolveBoss(ctx,player);
+          prepareMyths(ctx, player);
 
           // Zhen Ji Luoshen
           if (hasHero(player, 'zhenji')) {
@@ -322,6 +289,11 @@ function advanceEngine(ctx: EngineStepContext): void {
               });
             }
           }
+          if(ctx.state.scenario?.kind==='landlord' && player.role==='monarch'){
+            player.extraShaAllowance++;
+            if(player.hand.length>=2 && player.judges.length)
+              ctx.state.stack.push({type:'LAND_PURGE',playerId:player.id});
+          }
           break;
         }
 
@@ -354,12 +326,30 @@ function advanceEngine(ctx: EngineStepContext): void {
             break;
           }
           let drawCount = 2 + bonusDraw(ctx, player);
+          if(ctx.state.scenario?.kind==='journey' && player.seat===0 &&
+              ctx.state.players.filter(p=>p.alive).length>=3) {
+            drawCount++;
+            emitLog(ctx,'远征 · 援粮，以少战多额外摸一张牌。','highlight');
+          }
+          const insight=blessing(ctx.state,player,'insight');
+          if(insight){
+            drawCount+=insight;
+            emitLog(ctx,'远征 · 明策，额外摸 '+insight+' 张牌。','highlight');
+          }
+          if(raidFor(ctx.state)?.seat===player.seat){
+            drawCount++;
+            emitLog(ctx,'首领统军，额外摸一张牌。','highlight');
+          }
+          if(ctx.state.scenario?.kind==='landlord' && player.role==='monarch'){
+            drawCount++;
+            emitLog(ctx,'地主【跋扈】多摸一张牌，本回合可多出一张杀。','highlight');
+          }
           if (hasHero(player, 'zhouyu')) {
             drawCount += 1;
             emitCutin(ctx, player, 'yingzi', false);
             emitLog(
               ctx,
-              `${getHeroName(player)} 发动【英姿】，摸三张牌。`,
+              `${getHeroName(player)} 发动【英姿】，额外摸一张牌。`,
               'highlight'
             );
           } else if (hasHero(player, 'lvlingqi') && player.hp < player.maxHp) {
@@ -367,7 +357,7 @@ function advanceEngine(ctx: EngineStepContext): void {
             emitCutin(ctx, player, 'shenwei', false);
             emitLog(
               ctx,
-              `${getHeroName(player)} 触发【神威】，摸三张牌且本回合手牌上限+2。`,
+              `${getHeroName(player)} 触发【神威】，额外摸一张牌且本回合手牌上限+2。`,
               'highlight'
             );
           } else if (drawCount === 2) {
@@ -421,6 +411,11 @@ function advanceEngine(ctx: EngineStepContext): void {
 
         if (top.phase === 'discard') {
           player.jiuActive = false;
+          if (ctx.state.dreamSeat !== undefined) {
+            ctx.state.stack.pop();
+            pushNextAliveTurn(ctx);
+            break;
+          }
           const limit = getHandLimit(player, ctx.state);
           const excess = player.hand.length - limit;
           if (excess > 0) {
@@ -608,7 +603,7 @@ function advanceEngine(ctx: EngineStepContext): void {
               actorId: source.id,
               targetId: target.id,
               mode: 'discard',
-              reasonTitle: '过河拆桥',
+              reasonTitle: '过河拆桥', fromTrick: true,
             });
           }
         } else if (top.trickName === 'shunshou') {
@@ -618,7 +613,7 @@ function advanceEngine(ctx: EngineStepContext): void {
               actorId: source.id,
               targetId: target.id,
               mode: 'steal',
-              reasonTitle: '顺手牵羊',
+              reasonTitle: '顺手牵羊', fromTrick: true,
             });
           }
         } else if (top.trickName === 'juedou') {
@@ -854,24 +849,12 @@ function advanceEngine(ctx: EngineStepContext): void {
 
         confirmAttack(ctx, top, source, target);
         if (ctx.state.prompt) break;
-        if (!top.ignoreArmor && target.equips.armor?.name === 'rattan' && top.element === 'normal') {
+        const armor = blockedBy(source, target, top);
+        if (armor) {
           ctx.state.stack.pop();
           emitDefense(ctx, target.id, 'guard');
-          emitLog(ctx, getHeroName(target) + '的【藤甲】抵挡了普通杀。');
-          break;
-        }
-        if (
-          !top.ignoreArmor && !top.colorless &&
-          target.equips.armor?.name === 'renwang_shield' &&
-          isBlackSuit(effectiveSuit(source, top.shaCard))
-        ) {
-          ctx.state.stack.pop();
-          emitDefense(ctx, target.id, 'guard');
-          emitLog(
-            ctx,
-            `${getHeroName(target)} 的【仁王盾】护体，黑色 ${cardLabel(top.shaCard)} 无效！`,
-            'highlight'
-          );
+          emitLog(ctx, getHeroName(target) + '的【' + armor + '】抵挡了' +
+            (armor === '藤甲' ? '普通杀' : '黑色' + cardLabel(top.shaCard!)) + '。');
           break;
         }
 
@@ -1023,6 +1006,7 @@ function advanceEngine(ctx: EngineStepContext): void {
           Boolean(source && hasHero(source, 'zhangchunhua'));
 
         if (!isHpLoss && offerIce(ctx.state, top, source, target)) break;
+        if (!isHpLoss && interceptStrings(ctx, target, top)) break;
 
         // Xiao Qiao Tianxiang before taking actual damage
         if (!isHpLoss && !top.triedTianxiang && hasHero(target, 'xiaoqiao')) {
@@ -1046,46 +1030,19 @@ function advanceEngine(ctx: EngineStepContext): void {
 
         ctx.state.stack.pop();
 
-        let dmg = top.amount;
-        if (
-          top.isShaHit &&
-          source &&
-          source.equips.weapon?.name === 'guding_blade' &&
-          target.hand.length === 0
-        ) {
-          dmg += 1;
-          emitLog(
-            ctx,
-            `【古锭刀】寒锋破空！${getHeroName(target)} 手无寸铁，伤害 +1！`,
-            'danger'
-          );
-        }
-
-        if (!isHpLoss) {
-          dmg = modifyDamage(ctx, top, source, target, dmg);
-          if (dmg <= 0) break;
-        }
-        if (
-          !isHpLoss && !top.ignoreArmor &&
-          target.equips.armor?.name === 'silver_lion' &&
-          dmg > 1
-        ) {
-          dmg = 1;
-          emitLog(
-            ctx,
-            `${getHeroName(target)} 的【白银狮子】卸去重击，伤害降至 1 点。`,
-            'highlight'
-          );
-        }
+        const dmg = modifyDamage(ctx, top, source, target);
+        if (dmg <= 0) break;
 
         if (isHpLoss && source && hasHero(source, 'zhangchunhua')) {
           emitCutin(ctx, source, 'jueqing', false);
         }
 
+        if (!isHpLoss && rewindMoon(ctx, target, dmg)) break;
         target.hp -= dmg;
         ctx.events.push({
           id: nextEventId(ctx),
           type: 'DAMAGE',
+          ...(top.charged && { charged: true }),
           isHpLoss,
           sourceId: top.sourceId,
           targetId: target.id,
@@ -1114,13 +1071,17 @@ function advanceEngine(ctx: EngineStepContext): void {
           );
         }
 
+        besieged(ctx,target,dmg,source);
         if (isHpLoss) onLoss(ctx, target);
         else {
+          if (source) source.turnUses.dealtDamage = true;
           spreadDamage(ctx, target, top, dmg);
+          shareWound(ctx, target);
           ctx.state.stack.push({ type: 'AFTER_HIT', sourceId: top.sourceId, targetId: target.id,
             amount: dmg, isSha: !!top.isShaHit, element: top.element });
         }
-        rescueSelf(ctx, target);
+        rescueSelf(ctx, target, source);
+        expeditionDamage(ctx, isHpLoss ? null : source, target);
 
         // Bonus draws from Xueji / Tianxiang if target survives (or after rescue)
         if (!isHpLoss) {
@@ -1407,7 +1368,30 @@ function advanceEngine(ctx: EngineStepContext): void {
   checkShangshiAll(ctx);
 }
 
+function resetPlayFlags(player: PlayerState) {
+  player.shaUsedCount = 0;
+  player.extraShaAllowance = 0;
+  player.unlimitedRangeThisTurn = false;
+  player.guowuTriggeredThisTurn = false;
+  player.jiuActive = false;
+  player.jiuUsedThisTurn = false;
+  player.jieyinUsed = false;
+  player.fanjianUsed = false;
+  player.lijianUsed = false;
+  player.zhihengUsed = false;
+  player.qingnangUsed = false;
+  player.xuejiUsed = false;
+  player.longdanDrawsThisTurn = 0;
+  player.skipDrawPhase = false;
+  player.skipPlayPhase = false;
+}
+
 function pushNextAliveTurn(ctx: EngineStepContext): void {
+  if (ctx.state.dreamSeat !== undefined) {
+    ctx.state.turnIndex = ctx.state.dreamSeat;
+    delete ctx.state.dreamSeat;
+    emitLog(ctx, '长夜已尽，窃取的出牌阶段结束。', 'highlight');
+  }
   const n = ctx.state.players.length;
   let nextIdx = (ctx.state.turnIndex + 1) % n;
   let steps = 0;
@@ -1440,6 +1424,7 @@ function copyForStep(prev: GameState): GameState {
       stored: p.stored.map(copyCard),
       stars: p.stars.map(copyCard),
       turnUses: { ...p.turnUses },
+      myth: { ...p.myth },
       judges: p.judges.map(copyCard),
       equips: {
         weapon: copySlot(p.equips.weapon),
@@ -1453,7 +1438,7 @@ function copyForStep(prev: GameState): GameState {
     discardPile: prev.discardPile.map(copyCard),
     logs: prev.logs.map((entry) => ({ ...entry })),
     recentShowcase: prev.recentShowcase.map((item) => ({ ...item, card: copyCard(item.card) })),
-    ...structuredClone({ stack: prev.stack, prompt: prev.prompt, winner: prev.winner }),
+    ...structuredClone({ scenario:prev.scenario, stack: prev.stack, prompt: prev.prompt, winner: prev.winner }),
   };
 }
 
@@ -1475,6 +1460,12 @@ export function applyAction(
   }
 
   const actor = getPlayer(state, action.playerId);
+
+  if(action.type==='ACCEPT_RELIEF' && prompt.type==='FARMER_RELIEF'){
+    grantRelief(ctx,actor,action.benefit);
+    if(!state.prompt)advanceEngine(ctx);
+    return {state,events:ctx.events};
+  }
 
   if (action.type === 'USE_TECHNIQUE' || action.type === 'CHOOSE') {
     const accepted = action.type === 'USE_TECHNIQUE'
@@ -1927,7 +1918,7 @@ export function applyAction(
         targetId
       ) {
         const target = getPlayer(state, targetId);
-        adjustHostility(state, actor.id, target.id, 'attack');
+        if (effectiveName === 'juedou') adjustHostility(state, actor.id, target.id, 'attack');
         emitShowcase(
           ctx,
           actor,
@@ -2201,7 +2192,7 @@ export function applyAction(
           emitShowcase(ctx, actor, card, '护驾出闪', 'shan');
           emitLog(
             ctx,
-            `${getHeroName(actor)} 响应【护驾】，替主公打出 ${cardLabel(card)}！`,
+            `${getHeroName(actor)} 响应【护驾】，替${getHeroName(getPlayer(state, top.targetId))}打出 ${cardLabel(card)}！`,
             'heal'
           );
         } else {
@@ -2297,16 +2288,7 @@ export function applyAction(
         top.hujiaCandidates.shift();
       } else {
         state.stack.pop();
-        state.stack.push({
-          type: 'RESOLVE_DAMAGE',
-          sourceId: top.sourceId,
-          targetId: top.targetId,
-          amount: top.damageAmount,
-          element: top.element,
-          causeCard: top.shaCard,
-          isShaHit: true,
-          ignoreArmor: top.ignoreArmor,
-        });
+        state.stack.push(hitOf(top));
       }
     } else if (top.type === 'FORCE_SHA') {
       state.stack.pop();
@@ -2402,6 +2384,7 @@ export function applyAction(
     }
 
     if (!extracted) return { state, events: [] };
+    if (top.fromTrick) adjustHostility(state, actor.id, target.id, action.zone === 'judge' ? 'help' : 'attack');
     delete extracted.asDelayedTrick;
     state.prompt = null;
     state.stack.pop();

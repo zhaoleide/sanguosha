@@ -3,6 +3,8 @@ import type { VfxShotStyle } from '../engine/types';
 export type Point = { x: number; y: number };
 export type Painter = CanvasRenderingContext2D;
 export const colors: Record<VfxShotStyle, string> = {
+  blood: '#fc2c5c', strings: '#cc80ff', halberd: '#ffbe38', phoenix: '#ff9529',
+  abyss: '#df47bd', tide: '#43e7eb', constellation: '#95c8ff', fang: '#31f8bd',
   spear: '#71ecff', slash: '#ffaf67', fire: '#ff6129', thunder: '#a68aff',
   arrows: '#faffd4', stampede: '#ffb765', trick: '#ffd984', gift: '#86ffd4',
   heal: '#68ffd0', steal: '#71c9eb', duel: '#ff7160', redirect: '#84daff', petals: '#ff92ba',
