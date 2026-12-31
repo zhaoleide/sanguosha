@@ -43,6 +43,8 @@ export function LobbyScreen({ seatCount, edition, onSeats, onEdition, selectedHe
   const skin = current(hero.id);
   const mythic = hero.faction === 'shen' || hero.faction === 'mo';
   const tall = mythic && skin.id === 'original';
+  // The pseudo-element resolves CSS variables from the stylesheet's directory.
+  const aura = tall ? new URL(hero.portrait, document.baseURI).href : undefined;
   const inspect = () => open({ kind: 'hero', heroId: hero.id });
 
   function select(id: HeroId) {
@@ -61,7 +63,7 @@ export function LobbyScreen({ seatCount, edition, onSeats, onEdition, selectedHe
   return <main className="lobby">
     <section className="portrait-stage" data-house={hero.faction} data-length={hero.name.length} aria-label="出战武将">
       <button className="full-art" data-tall={tall}
-        style={{ '--aura': 'url(' + hero.portrait + ')' } as CSSProperties} onClick={inspect} aria-label={'查看' + hero.name + '完整立绘'}>
+        style={aura ? { '--aura': 'url(' + aura + ')' } as CSSProperties : undefined} onClick={inspect} aria-label={'查看' + hero.name + '完整立绘'}>
         <Portrait key={skin.portrait} placement="lobby" skin={skin} covered={covered} alt="" />
         <span><Expand size={17} />原画</span>
       </button>

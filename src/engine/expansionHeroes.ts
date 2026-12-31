@@ -8,7 +8,7 @@ export function general(
   id: HeroId, name: string, epithet: string, faction: Faction, gender: HeroDef['gender'],
   maxHp: number, accent: string, ...skills: HeroSkillDef[]
 ): HeroDef {
-  return { id, name, epithet, faction, gender, maxHp, accent, skills, portrait: '/assets/heroes/' + id + '.webp' };
+  return { id, name, epithet, faction, gender, maxHp, accent, skills, portrait: './assets/heroes/' + id + '.webp' };
 }
 
 export const EXPANSION = {

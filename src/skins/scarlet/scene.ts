@@ -4,7 +4,7 @@ import { dancerTexture, eyelids } from './layers';
 import { petalVertex, petalFragment } from './petals';
 import { fragment, vertex } from './shaders';
 
-const root = '/assets/skins/diaochan/';
+const root = './assets/skins/diaochan/';
 export function loadScene() {
   return Promise.all(['moon', 'silk', '5'].map(name => loadImage(root + name + '.webp')));
 }

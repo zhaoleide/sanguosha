@@ -38,7 +38,7 @@ export function CardArt({ name }: { name: CardName }) {
     : slot < 28 ? ['arsenal', 16, 3] as const : ['campaign', 28, 4] as const;
   const index = slot - first;
   return <span className="card-art" style={{
-    backgroundImage: 'url(/assets/cards/' + sheet + '.webp)',
+    backgroundImage: 'url(./assets/cards/' + sheet + '.webp)',
     backgroundSize: '400% ' + (rows * 100) + '%',
     backgroundPosition: (index % 4 * 100 / 3) + '% ' + (Math.floor(index / 4) * 100 / (rows - 1)) + '%',
   }} />;

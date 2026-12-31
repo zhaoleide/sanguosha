@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { HERO_LIST } from '../engine/heroes';
 import { choicesFor } from './catalog';
@@ -8,7 +9,9 @@ describe('内置皮肤资源', () => {
     const images = new Set();
     for (const skin of choicesFor(hero.id)) {
       for (const path of [skin.portrait, skin.face]) {
-        const file = readFileSync('public/game' + path);
+        const url = new URL(path, 'https://example.org/sanguosha/');
+        expect(url.pathname, path).toMatch(/^\/sanguosha\/assets\//);
+        const file = readFileSync(join('public/game', path));
         expect(file.toString('ascii', 8, 12), path).toBe('WEBP');
         images.add(file.toString('base64'));
       }
@@ -25,7 +28,7 @@ it.each(['moon', 'silk'])('绯月倾城动态贴图 %s 已打包为 WebP', name 
 it.each(HERO_LIST)('$name 的动态贴图为与画幅匹配的无损 WebP', ({ id }) => {
   for (const skin of choicesFor(id)) {
     if (!skin.motion || (id === 'diaochan' && skin.id === '5')) continue;
-    const path = 'public/game' + skin.portrait.replace(/\.webp$/, '-rig.webp');
+    const path = join('public/game', skin.portrait.replace(/\.webp$/, '-rig.webp'));
     const rig = readFileSync(path);
     expect(rig.toString('ascii', 12, 16), path).toBe('VP8L');
     const bits = rig.readUInt32LE(21);

@@ -94,11 +94,11 @@ export function choicesFor(hero: HeroId, local?: Artwork): Skin[] {
   const myth = faction === 'shen' || faction === 'mo';
   const skins: Skin[] = [{
     id: 'original', name: myth ? epithet : '经典原画', portrait, motion: myth ? hero : undefined,
-    face: '/assets/faces/' + hero + '.webp', focus: portraitFocus[hero],
+    face: './assets/faces/' + hero + '.webp', focus: portraitFocus[hero],
   }];
   names[hero].forEach((name, index) => {
     const id = String(index + 1);
-    const path = '/assets/skins/' + hero + '/' + id;
+    const path = './assets/skins/' + hero + '/' + id;
     skins.push({
       id, name, portrait: path + '.webp', face: path + '-face.webp', focus: focus[hero][index],
       motion: hero,

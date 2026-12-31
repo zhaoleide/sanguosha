@@ -39,7 +39,7 @@ class SoundEngine {
     if (!this.settings.sound || document.hidden) return;
     if (this.settings.music) {
       if (!this.music) {
-        this.music = new Audio('/assets/audio/river.mp3');
+        this.music = new Audio('./assets/audio/river.mp3');
         this.music.loop = true;
         this.music.volume = .41;
       }
@@ -69,7 +69,7 @@ class SoundEngine {
     if (interrupt) this.voice?.pause();
     if (!hasVoice(hero) || !this.settings.sound || !this.settings.voices || document.hidden) return;
     if (this.voice && !this.voice.paused) return;
-    const voice = new Audio('/assets/audio/' + hero + '-' + index + '.mp3');
+    const voice = new Audio('./assets/audio/' + hero + '-' + index + '.mp3');
     this.voice = voice;
     void voice.play().catch(() => {});
   }
@@ -84,7 +84,7 @@ class SoundEngine {
     this.last.set(key, startMs);
     const epoch = this.epoch;
     if (!this.buffers.has(key)) {
-      this.buffers.set(key, fetch('/assets/audio/' + key + '.mp3')
+      this.buffers.set(key, fetch('./assets/audio/' + key + '.mp3')
         .then(r => r.arrayBuffer()).then(data => ctx.decodeAudioData(data)));
     }
     try {

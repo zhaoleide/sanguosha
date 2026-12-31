@@ -79,7 +79,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'wei',
     maxHp: 4,
     gender: 'male',
-    portrait: '/assets/heroes/caocao.webp',
+    portrait: './assets/heroes/caocao.webp',
     accent: '#60a5fa',
     skills: [
       {
@@ -104,7 +104,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'wei',
     maxHp: 3,
     gender: 'male',
-    portrait: '/assets/heroes/guojia.webp',
+    portrait: './assets/heroes/guojia.webp',
     accent: '#818cf8',
     skills: [
       {
@@ -128,7 +128,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'wei',
     maxHp: 3,
     gender: 'female',
-    portrait: '/assets/heroes/zhenji.webp',
+    portrait: './assets/heroes/zhenji.webp',
     accent: '#38bdf8',
     skills: [
       {
@@ -153,7 +153,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'wei',
     maxHp: 3,
     gender: 'female',
-    portrait: '/assets/heroes/wangyi.webp',
+    portrait: './assets/heroes/wangyi.webp',
     accent: '#93c5fd',
     skills: [
       {
@@ -177,7 +177,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'wei',
     maxHp: 3,
     gender: 'female',
-    portrait: '/assets/heroes/zhangchunhua.webp',
+    portrait: './assets/heroes/zhangchunhua.webp',
     accent: '#a78bfa',
     skills: [
       {
@@ -205,7 +205,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'shu',
     maxHp: 4,
     gender: 'male',
-    portrait: '/assets/heroes/zhaoyun.webp',
+    portrait: './assets/heroes/zhaoyun.webp',
     accent: '#22d3ee',
     skills: [
       {
@@ -230,7 +230,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'shu',
     maxHp: 3,
     gender: 'male',
-    portrait: '/assets/heroes/zhugeliang.webp',
+    portrait: './assets/heroes/zhugeliang.webp',
     accent: '#34d399',
     skills: [
       {
@@ -255,7 +255,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'shu',
     maxHp: 3,
     gender: 'female',
-    portrait: '/assets/heroes/huangyueying.webp',
+    portrait: './assets/heroes/huangyueying.webp',
     accent: '#fbbf24',
     skills: [
       {
@@ -280,7 +280,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'shu',
     maxHp: 4,
     gender: 'female',
-    portrait: '/assets/heroes/zhurong.webp',
+    portrait: './assets/heroes/zhurong.webp',
     accent: '#f97316',
     skills: [
       {
@@ -305,7 +305,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'shu',
     maxHp: 4,
     gender: 'female',
-    portrait: '/assets/heroes/guanyinping.webp',
+    portrait: './assets/heroes/guanyinping.webp',
     accent: '#10b981',
     skills: [
       {
@@ -333,7 +333,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'wu',
     maxHp: 3,
     gender: 'female',
-    portrait: '/assets/heroes/sunshangxiang.webp',
+    portrait: './assets/heroes/sunshangxiang.webp',
     accent: '#fb7185',
     skills: [
       {
@@ -358,7 +358,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'wu',
     maxHp: 3,
     gender: 'male',
-    portrait: '/assets/heroes/zhouyu.webp',
+    portrait: './assets/heroes/zhouyu.webp',
     accent: '#f43f5e',
     skills: [
       {
@@ -383,7 +383,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'wu',
     maxHp: 4,
     gender: 'male',
-    portrait: '/assets/heroes/sunquan.webp',
+    portrait: './assets/heroes/sunquan.webp',
     accent: '#10b981',
     skills: [
       {
@@ -409,7 +409,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'wu',
     maxHp: 3,
     gender: 'female',
-    portrait: '/assets/heroes/daqiao.webp',
+    portrait: './assets/heroes/daqiao.webp',
     accent: '#2dd4bf',
     skills: [
       {
@@ -434,7 +434,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'wu',
     maxHp: 3,
     gender: 'female',
-    portrait: '/assets/heroes/xiaoqiao.webp',
+    portrait: './assets/heroes/xiaoqiao.webp',
     accent: '#f472b6',
     skills: [
       {
@@ -461,7 +461,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'qun',
     maxHp: 4,
     gender: 'male',
-    portrait: '/assets/heroes/lubu.webp',
+    portrait: './assets/heroes/lubu.webp',
     accent: '#ef4444',
     skills: [
       {
@@ -480,7 +480,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'qun',
     maxHp: 3,
     gender: 'female',
-    portrait: '/assets/heroes/diaochan.webp',
+    portrait: './assets/heroes/diaochan.webp',
     accent: '#e879f9',
     skills: [
       {
@@ -505,7 +505,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'qun',
     maxHp: 3,
     gender: 'male',
-    portrait: '/assets/heroes/huatuo.webp',
+    portrait: './assets/heroes/huatuo.webp',
     accent: '#4ade80',
     skills: [
       {
@@ -531,7 +531,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'qun',
     maxHp: 3,
     gender: 'female',
-    portrait: '/assets/heroes/caiwenji.webp',
+    portrait: './assets/heroes/caiwenji.webp',
     accent: '#f59e0b',
     skills: [
       {
@@ -556,7 +556,7 @@ export const HEROES: Record<HeroId, HeroDef> = {
     faction: 'qun',
     maxHp: 4,
     gender: 'female',
-    portrait: '/assets/heroes/lvlingqi.webp',
+    portrait: './assets/heroes/lvlingqi.webp',
     accent: '#fb7185',
     skills: [
       {

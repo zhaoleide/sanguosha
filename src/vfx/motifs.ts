@@ -11,7 +11,7 @@ export type Motif = typeof sheets[Sheet][number];
 const slots = new Map<Motif, { src: string; x: number; y: number }>();
 for (const sheet of Object.keys(sheets) as Sheet[]) {
   sheets[sheet].forEach((name, i) => slots.set(name, {
-    src: '/assets/fx/' + sheet + '.webp', x: i % 3, y: Math.floor(i / 3),
+    src: './assets/fx/' + sheet + '.webp', x: i % 3, y: Math.floor(i / 3),
   }));
 }
 
