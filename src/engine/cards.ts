@@ -1,4 +1,4 @@
-import { CardInstance, CardMetadata, CardName, Suit } from './types';
+import { CardInstance, CardMetadata, CardName, DeckEdition, Suit } from './types';
 
 export const SUIT_SYMBOL: Record<Suit, string> = {
   spade: '♠',
@@ -279,6 +279,86 @@ export const CARD_META: Record<CardName, CardMetadata> = {
     accentColor: '#c084fc',
     glyph: '-1',
   },
+  wugu: {
+    name: 'wugu', title: '五谷丰登', category: 'trick',
+    description: '依存活人数亮出等量牌。从你开始，每人依次选择一张，余牌弃置。',
+    accentColor: '#d59829', glyph: '五',
+  },
+  jiedao: {
+    name: 'jiedao', title: '借刀杀人', category: 'trick',
+    description: '选择一名有武器的其他角色，再指定其攻击范围内的一名目标。前者须对后者使用【杀】，否则将武器交给你。',
+    accentColor: '#d75a4f', glyph: '借',
+  },
+  huogong: {
+    name: 'huogong', title: '火攻', category: 'trick', element: 'fire',
+    description: '令一名有手牌的角色展示一张手牌。你可以弃置一张同花色的手牌，对其造成1点火焰伤害。',
+    accentColor: '#fd6431', glyph: '焰',
+  },
+  tiesuo: {
+    name: 'tiesuo', title: '铁索连环', category: 'trick',
+    description: '令一至两名角色依次切换连环状态。受到属性伤害时会解除连环，并向其他连环角色传导。也可不选目标，重铸摸一张牌。',
+    accentColor: '#638ca6', glyph: '锁',
+  },
+  shandian: {
+    name: 'shandian', title: '闪电', category: 'delayed_trick', element: 'thunder',
+    description: '置入自己的判定区。若判定为黑桃2至9，受到3点无来源的雷电伤害，否则传给下一个判定区没有闪电的角色。',
+    accentColor: '#8751ea', glyph: '雷',
+  },
+  serpent_spear: {
+    name: 'serpent_spear', title: '丈八蛇矛', category: 'equip', equipSlot: 'weapon', weaponRange: 3,
+    description: '武器（范围3）可以将两张手牌当一张普通【杀】使用或打出。',
+    accentColor: '#529886', glyph: '矛',
+  },
+  stone_axe: {
+    name: 'stone_axe', title: '贯石斧', category: 'equip', equipSlot: 'weapon', weaponRange: 3,
+    description: '武器（范围3）你的【杀】被闪避后，可以弃两张其他手牌或装备，使这张【杀】仍然命中。',
+    accentColor: '#bf7830', glyph: '斧',
+  },
+  sky_halberd: {
+    name: 'sky_halberd', title: '方天画戟', category: 'equip', equipSlot: 'weapon', weaponRange: 4,
+    description: '武器（范围4）若使用的【杀】是你的最后一张手牌，可指定至多三个目标。',
+    accentColor: '#f47454', glyph: '戟',
+  },
+  vermilion_fan: {
+    name: 'vermilion_fan', title: '朱雀羽扇', category: 'equip', equipSlot: 'weapon', weaponRange: 4,
+    description: '武器（范围4）可以将普通【杀】当【火杀】使用。',
+    accentColor: '#eb4624', glyph: '扇',
+  },
+  twin_swords: {
+    name: 'twin_swords', title: '雌雄双股剑', category: 'equip', equipSlot: 'weapon', weaponRange: 2,
+    description: '武器（范围2）使用【杀】指定异性目标时，目标选择弃一张手牌或令你摸一张牌。',
+    accentColor: '#d13f66', glyph: '双',
+  },
+  ice_sword: {
+    name: 'ice_sword', title: '寒冰剑', category: 'equip', equipSlot: 'weapon', weaponRange: 2,
+    description: '武器（范围2）当你的【杀】将对有手牌或装备的目标造成伤害时，可以防止此伤害，依次弃置其至多两张手牌或装备。',
+    accentColor: '#328ecc', glyph: '冰',
+  },
+  rattan: {
+    name: 'rattan', title: '藤甲', category: 'equip', equipSlot: 'armor',
+    description: '普通【杀】、【南蛮入侵】和【万箭齐发】对你无效。你受到的火焰伤害增加1点。',
+    accentColor: '#bf8332', glyph: '藤',
+  },
+  dayuan: {
+    name: 'dayuan', title: '大宛 (-1)', category: 'equip', equipSlot: 'minusHorse',
+    description: '你计算与其他角色的距离减少1。',
+    accentColor: '#b35932', glyph: '-1',
+  },
+  zhuahuang: {
+    name: 'zhuahuang', title: '爪黄飞电 (+1)', category: 'equip', equipSlot: 'plusHorse',
+    description: '其他角色计算与你的距离增加1。',
+    accentColor: '#c89626', glyph: '+1',
+  },
+  hualiu: {
+    name: 'hualiu', title: '骅骝 (+1)', category: 'equip', equipSlot: 'plusHorse',
+    description: '其他角色计算与你的距离增加1。',
+    accentColor: '#825ec8', glyph: '+1',
+  },
+  wooden_ox: {
+    name: 'wooden_ox', title: '木牛流马', category: 'equip', equipSlot: 'treasure',
+    description: '出牌阶段限一次，将一张手牌扣置于此宝物下，之后可将宝物连同储牌移交他人。装备者可以使用或打出储牌。离开装备区时弃置储牌。',
+    accentColor: '#ab7518', glyph: '辎',
+  },
 };
 
 type DeckRecipe = Array<[CardName, Suit, number[]]>;
@@ -322,7 +402,7 @@ const DECK_RECIPE: DeckRecipe = [
   ['bingliang', 'spade', [10]],
   ['bingliang', 'club', [4]],
 
-  // Equipment: 12
+  // Equipment: 13
   ['zhuge_crossbow', 'club', [1]],
   ['zhuge_crossbow', 'diamond', [1]],
   ['qinggang_sword', 'spade', [6]],
@@ -338,10 +418,29 @@ const DECK_RECIPE: DeckRecipe = [
   ['zixing', 'diamond', [13]],
 ];
 
-export function buildDeck(rng: () => number = Math.random): CardInstance[] {
+// 52 extra cards. The first 109 keep their IDs for existing five-seat games.
+const CAMPAIGN: DeckRecipe = [
+  ['sha', 'club', [7, 8, 9, 10]], ['sha', 'spade', [8, 9, 10]],
+  ['fire_sha', 'diamond', [4, 5]], ['thunder_sha', 'spade', [6, 7]],
+  ['shan', 'diamond', [6, 7, 8, 10]], ['shan', 'heart', [9, 11]],
+  ['tao', 'heart', [3, 5]], ['tao', 'diamond', [12]], ['jiu', 'club', [9]],
+  ['wuxie', 'club', [13]], ['wuxie', 'heart', [12]], ['guohe', 'spade', [12]], ['juedou', 'club', [1]],
+  ['wugu', 'heart', [3, 4]], ['jiedao', 'club', [12, 13]],
+  ['huogong', 'heart', [2, 3]], ['huogong', 'diamond', [12]],
+  ['tiesuo', 'spade', [11, 12]], ['tiesuo', 'club', [10, 11, 12, 13]],
+  ['shandian', 'spade', [1]], ['shandian', 'heart', [12]],
+  ['serpent_spear', 'spade', [12]], ['stone_axe', 'diamond', [5]],
+  ['sky_halberd', 'diamond', [12]], ['vermilion_fan', 'diamond', [1]],
+  ['twin_swords', 'spade', [2]], ['ice_sword', 'spade', [2]],
+  ['rattan', 'spade', [2]], ['rattan', 'club', [2]],
+  ['dayuan', 'spade', [13]], ['zhuahuang', 'heart', [13]], ['hualiu', 'diamond', [13]],
+  ['wooden_ox', 'diamond', [5]],
+];
+
+export function buildDeck(rng: () => number = Math.random, edition: DeckEdition = 'classic'): CardInstance[] {
   const deck: CardInstance[] = [];
   let seq = 1;
-  for (const [name, suit, ranks] of DECK_RECIPE) {
+  for (const [name, suit, ranks] of (edition === 'classic' ? DECK_RECIPE : [...DECK_RECIPE, ...CAMPAIGN])) {
     for (const rank of ranks) {
       deck.push({
         id: `c_${seq++}`,

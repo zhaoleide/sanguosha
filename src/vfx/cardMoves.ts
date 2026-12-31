@@ -14,7 +14,7 @@ export function cardMoves(before: PlayerState[], after: PlayerState[], events: G
   const owners = new Map<string, string>();
   const moves: CardMove[] = [];
   for (const p of before) {
-    for (const card of [...p.hand, ...p.judges, ...Object.values(p.equips)]) {
+    for (const card of [...p.hand, ...p.stored, ...p.stars, ...p.judges, ...Object.values(p.equips)]) {
       if (card) owners.set(card.id, p.id);
     }
   }
@@ -24,7 +24,7 @@ export function cardMoves(before: PlayerState[], after: PlayerState[], events: G
       owners.delete(card.id);
       if (from !== p.id) moves.push({ from, to: p.id, handId: p.isHuman ? card.id : undefined });
     }
-    for (const card of [...p.judges, ...Object.values(p.equips)]) {
+    for (const card of [...p.stored, ...p.stars, ...p.judges, ...Object.values(p.equips)]) {
       if (card) owners.delete(card.id);
     }
   }

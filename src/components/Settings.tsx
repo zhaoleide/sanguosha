@@ -1,4 +1,5 @@
 import { BookOpen, FastForward, History, LogOut, Maximize, Settings2, Volume2, VolumeX } from 'lucide-react';
+import { useSkins } from '../skins/SkinProvider';
 import { Dialog, usePanel } from './Shared';
 
 export interface Preferences {
@@ -33,12 +34,12 @@ export function fullscreen() {
   else if (document.fullscreenEnabled) void document.documentElement.requestFullscreen().catch(() => {});
 }
 
-export function Header({ prefs, change, battle, round }: ControlProps & { battle: boolean; round?: number }) {
+export function Header({ prefs, change, battle, round, seatCount }: ControlProps & { battle: boolean; round?: number; seatCount: number }) {
   const open = usePanel();
   return <header className="topbar">
     {battle && <button className="icon-button" aria-label="退出对局" title="退出对局" onClick={() => open({ kind: 'leave' })}><LogOut /></button>}
     <div className="brand"><strong>云阙三国</strong><span>幻世杀</span></div>
-    <span className="mode">{battle ? '第 ' + round + ' 轮' : '五人身份局'}</span>
+    <span className="mode"><span>{seatCount === 8 ? '八人身份局' : '五人身份局'}{battle && ' · '}</span>{battle && '第 ' + round + ' 轮'}</span>
     <nav>
       {battle && <>
         <button aria-label={'AI 速度 ' + prefs.speed + ' 倍'} title="切换对局速度" onClick={() => change({ speed: prefs.speed === 1 ? 2 : 1 })}><FastForward />{prefs.speed}×</button>
@@ -53,6 +54,7 @@ export function Header({ prefs, change, battle, round }: ControlProps & { battle
 }
 
 export function Settings({ prefs, change, close }: ControlProps & { close: () => void }) {
+  const { animate, setAnimate } = useSkins();
   return <Dialog title="对局设置" close={close} className="settings">
     <div className="setting-row">牌桌主题<div className="segments">
       <button aria-pressed={prefs.theme === 'jade'} onClick={() => change({ theme: 'jade' })}>玄玉暗金</button>
@@ -67,6 +69,10 @@ export function Settings({ prefs, change, close }: ControlProps & { close: () =>
           disabled={!prefs.sound && (k === 'voices' || k === 'music')}
           onClick={() => change({ [k]: !prefs[k] })}><i /></button>
       </div>)}
+    <div className="setting-row">动态皮肤{prefs.reduced && '（已减少动态效果）'}
+      <button className="switch" role="switch" aria-label="动态皮肤" aria-checked={!prefs.reduced && animate}
+        disabled={prefs.reduced} onClick={() => setAnimate(!animate)}><i /></button>
+    </div>
     {document.fullscreenEnabled && <button className="secondary" onClick={fullscreen}><Maximize size={16} />切换全屏 · F</button>}
   </Dialog>;
 }

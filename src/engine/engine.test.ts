@@ -21,13 +21,15 @@ function makeSeededRng(seed: number): () => number {
 function countTotalCards(state: ReturnType<typeof createGame>['state']): number {
   let total = state.drawPile.length + state.discardPile.length;
   for (const p of state.players) {
-    total += p.hand.length + p.judges.length;
+    total += p.hand.length + p.judges.length + p.stored.length + p.stars.length;
+    if (p.equips.treasure) total++;
     if (p.equips.weapon) total += 1;
     if (p.equips.armor) total += 1;
     if (p.equips.plusHorse) total += 1;
     if (p.equips.minusHorse) total += 1;
   }
   for (const frame of state.stack) {
+    if (frame.type === 'FEAST') total += frame.pool.length;
     if (frame.type === 'GUANXING_PROMPT') {
       total += frame.cards.length;
     } else if (frame.type === 'RESOLVE_DELAYED_JUDGE') {
@@ -42,13 +44,14 @@ function countTotalCards(state: ReturnType<typeof createGame>['state']): number 
   return total;
 }
 
-describe('Sanguosha 20-Hero (12 Female) 5-Player Identity Engine', () => {
-  it('verifies 20 heroes across 4 balanced factions with 12 female characters', () => {
-    expect(HERO_LIST.length).toBe(20);
+describe('Sanguosha 52-Hero (24 Female) 5-Player Identity Engine', () => {
+  it('verifies 40 historical heroes and 12 divine/demonic variants', () => {
+    expect(HERO_LIST.length).toBe(52);
     const females = HERO_LIST.filter((h) => h.gender === 'female');
-    expect(females.length).toBe(12);
+    expect(females.length).toBe(24);
+    for (const f of ['shen', 'mo']) expect(HERO_LIST.filter(h => h.faction === f)).toHaveLength(6);
     for (const f of ['wei', 'shu', 'wu', 'qun'] as const) {
-      expect(HERO_LIST.filter((h) => h.faction === f).length).toBe(5);
+      expect(HERO_LIST.filter((h) => h.faction === f).length).toBe(10);
     }
   });
 
@@ -203,7 +206,7 @@ describe('Sanguosha 20-Hero (12 Female) 5-Player Identity Engine', () => {
 
   it('reserves a preferred AI monarch before handing out earlier seats', () => {
     const { state } = createGame({
-      humanHeroId: 'zhaoyun', preferredRole: 'rebel', rng: makeSeededRng(17),
+      humanHeroId: 'zhaoyun', preferredRole: 'rebel', rng: makeSeededRng(2184),
     });
     expect(state.players[4]).toMatchObject({role: 'monarch', heroId: 'sunquan'});
     expect(new Set(state.players.map((p) => p.heroId)).size).toBe(5);
@@ -342,7 +345,7 @@ describe('Sanguosha 20-Hero (12 Female) 5-Player Identity Engine', () => {
   });
 
   const roles: RoleId[] = ['monarch', 'loyalist', 'rebel', 'renegade'];
-  it.each(roles)('finishes all 20 heroes as %s with distinct heroes and conserved cards', (role) => {
+  it.each(roles)('finishes all 52 heroes as %s with distinct heroes and conserved cards', (role) => {
     for (const [index, { id: hero }] of HERO_LIST.entries()) {
       const rng = makeSeededRng(10000 + index * roles.length + roles.indexOf(role));
       let { state } = createGame({

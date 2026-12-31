@@ -2,7 +2,8 @@ import { type CSSProperties, useLayoutEffect, useState } from 'react';
 import { HEROES } from '../engine/heroes';
 import type { GameEvent } from '../engine/types';
 import { motifStyle, skillArtOf } from '../vfx/motifs';
-import { face, portraitFocus } from './Shared';
+import { Portrait } from './Portrait';
+import { useSkins } from '../skins/SkinProvider';
 
 type Skill = Extract<GameEvent, { type: 'SKILL_CUTIN' }>;
 
@@ -12,17 +13,19 @@ export function SkillCutinOverlay({ incoming, played }: { incoming?: Skill; play
   const [active, show] = useState<Skill>();
   const [ended, finish] = useState<string>();
   useLayoutEffect(() => { if (incoming) show(incoming); }, [incoming]);
+  const { current } = useSkins();
   const skill = incoming ?? active;
   if (!skill || ended === skill.id) return null;
   const paired = played;
   const hero = HEROES[skill.heroId];
+  const skin = current(hero.id);
   const [motif, accent] = skillArtOf(skill.skillId);
   return <div key={skill.id} className="cut-in" data-skill={skill.skillId} data-paired={paired}
     onAnimationEnd={e => { if (e.target === e.currentTarget) finish(skill.id); }}
     style={{ '--accent': accent } as CSSProperties} aria-hidden="true">
     <div className="brush" />
-    <div className="flash-art" style={{ backgroundImage: 'url(' + face(hero.id) + ')' }}>
-      <img src={hero.portrait} style={{ objectPosition: portraitFocus[hero.id] }} alt="" />
+    <div className="flash-art" style={{ backgroundImage: 'url(' + skin.face + ')' }}>
+      <Portrait placement="cutin" skin={skin} alt="" />
     </div>
     <div className="emblem" style={motifStyle(motif)} />
     <div className="lettering">

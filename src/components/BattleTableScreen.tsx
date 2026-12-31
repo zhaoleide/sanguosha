@@ -4,8 +4,10 @@ import { soundEngine } from '../audio/soundEngine';
 import { CARD_META, isRedSuit } from '../engine/cards';
 import {
   canPlayMoreSha, canRespondWithCard, effectiveSuit, getDistance, getHeroName, getLegalTargetsForCard,
-  getPlayer, hasHero, hasKongchengImmunity, isInAttackRange,
+  getHandLimit, getPlayer, hasHero, maxTargets, playableCards, hasKongchengImmunity, isInAttackRange,
 } from '../engine/gameEngine';
+import { techniques } from '../engine/techniques';
+import { conversionPickers, MovePicker, selectTargets, spearResponse, techniquePicker, type Picker } from './CampaignActions';
 import { HEROES } from '../engine/heroes';
 import type { ActiveSkillId, CardInstance, CardName, GameAction, GameEvent, GameState, PlayerState } from '../engine/types';
 import { useCardMotion } from '../vfx/useCardMotion';
@@ -38,6 +40,7 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
     capture(action);
     dispatch(action);
   }
+  const [picker, setPicker] = useState<Picker | null>(null);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [conversionMode, setConversionMode] = useState<ConversionMode>(null);
   const [activeSkill, setActiveSkill] = useState<ActiveSkillId | null>(null);
@@ -49,6 +52,7 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
 
   const human = state.players[0];
   const humanHero = HEROES[human.heroId];
+  const playable = useMemo(() => playableCards(human), [human]);
   const currentTurnPlayer = state.players[state.turnIndex] ?? human;
 
   const prompt = state.prompt;
@@ -56,6 +60,7 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
 
   // Reset transient selection whenever prompt identity or eventSeq moves forward
   useEffect(() => {
+    setPicker(null);
     setSelectedCardId(null);
     setConversionMode(null);
     setActiveSkill(null);
@@ -97,11 +102,14 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
   // Active & Conversion Skill Availability in PLAY_PHASE
   const isHumanPlayPhase = isHumanPrompt && prompt?.type === 'PLAY_PHASE';
 
+  const available = useMemo(() => techniques(state, human), [state, human]);
+  const conversions = useMemo(() => isHumanPlayPhase ? conversionPickers(state) : new Map<string, Picker>(),
+    [state, isHumanPlayPhase]);
   const canToggleLongdan =
     isHumanPlayPhase &&
     hasHero(human, 'zhaoyun') &&
     canPlayMoreSha(human) &&
-    human.hand.some(
+    playable.some(
       (c) =>
         c.name === 'shan' &&
         getLegalTargetsForCard(state, human.id, c, 'sha').playable
@@ -110,7 +118,7 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
   const canToggleGuose =
     isHumanPlayPhase &&
     hasHero(human, 'daqiao') &&
-    human.hand.some(
+    playable.some(
       (c) =>
         effectiveSuit(human, c) === 'diamond' &&
         getLegalTargetsForCard(state, human.id, c, 'lebusishu').playable
@@ -235,8 +243,8 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
         : undefined;
 
   const selectedHandCard = useMemo(
-    () => human.hand.find((c) => c.id === selectedCardId) ?? null,
-    [human.hand, selectedCardId]
+    () => playable.find((c) => c.id === selectedCardId) ?? null,
+    [playable, selectedCardId]
   );
 
   const validTargetIds = useMemo<string[]>(() => {
@@ -490,6 +498,10 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
         conversionAsCardName
       );
       if (!legal.playable) return;
+      if (maxTargets(human, card, conversionAsCardName) > 1) {
+        setPicker(selectTargets(state, card, conversionAsCardName));
+        return;
+      }
 
       if (!legal.requiresTarget) {
         onDispatch({
@@ -594,7 +606,8 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
     selected: boolean;
     conversionHint?: string;
   } => {
-    if (!isHumanPrompt || !prompt) {
+    if (!isHumanPrompt || !prompt || (human.stored.includes(card) &&
+        (activeSkill || (prompt.type !== 'PLAY_PHASE' && prompt.type !== 'ASK_RESPONSE_CARD')))) {
       return { playable: false, selected: false };
     }
 
@@ -611,7 +624,7 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
       return {
         playable: check.valid,
         selected: false,
-        conversionHint: hint,
+        conversionHint: hint ?? humanHero.skills.find(skill => skill.id === check.conversionSkill)?.name,
       };
     }
 
@@ -722,6 +735,8 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
     if (!human.alive && !state.winner) return <button className="gold" onClick={onFast}><FastForward size={16} />{fast ? '暂停快进' : '快进至结算'}</button>;
     if (!prompt || !isHumanPrompt) return null;
     if (prompt.type === 'ASK_RESPONSE_CARD') return <>
+      {prompt.needed === 'sha' && human.equips.weapon?.name === 'serpent_spear' && human.hand.length >= 2 &&
+        <button className="gold" onClick={() => setPicker(spearResponse(human))}>丈八蛇矛</button>}
       {prompt.allowEightTrigrams && <button className="gold" onClick={() => onDispatch({ type: 'RESPOND_CARD', playerId, cardId: null, useEightTrigrams: true })}>八卦阵</button>}
       {prompt.allowHujia && <button className="gold" onClick={() => onDispatch({ type: 'RESPOND_CARD', playerId, cardId: null, useHujia: true })}>护驾</button>}
       <button className="secondary" onClick={() => onDispatch({ type: 'RESPOND_CARD', playerId, cardId: null })}>放弃响应</button>
@@ -742,7 +757,7 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
   function seat(p: PlayerState) {
     const picked = highlightedSelectedTargets.indexOf(p.id) + 1;
     const valid = validTargetIds.includes(p.id);
-    return <HeroSeatCard key={p.id} player={p} events={events} speed={prefs.speed} reduced={prefs.reduced} fast={fast}
+    return <HeroSeatCard key={p.id} player={p} handLimit={getHandLimit(p, state)} events={events} speed={prefs.speed} reduced={prefs.reduced} fast={fast}
       targetable={valid || picked > 0} selected={picked}
       current={currentTurnPlayer.id === p.id} response={prompt?.playerId === p.id && !isHumanPlayPhase}
       distance={human.alive && p.alive ? getDistance(state, human.id, p.id) : undefined}
@@ -754,15 +769,23 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
   const latest = state.logs.at(-1);
   const skills = humanHero.skills.map(s => {
     const cfg = activeSkillConfigs.find(c => c.id === s.id);
-    const enabled = s.id === 'longdan' ? canToggleLongdan : s.id === 'guose' ? canToggleGuose : !!cfg?.enabled;
-    const usable = !!cfg || s.id === 'longdan' || s.id === 'guose';
+    const extra = available.find(t => t.id === s.id);
+    const conversion = conversions.get(s.id);
+    const canOpen = !!extra || !!conversion;
+    const enabled = canOpen || (s.id === 'longdan' ? canToggleLongdan : s.id === 'guose' ? canToggleGuose : !!cfg?.enabled);
+    const used = cfg?.used || human.turnUses[s.id] || (human.awakened && s.tag === '觉醒技') ||
+      (human.limitedUsed && s.tag === '限定技');
+    const usable = canOpen || !!cfg || s.tag === '主动技' || s.id === 'longdan' || s.id === 'guose';
     return <button key={s.id} className="skill-btn" aria-label={s.name} data-active-skill={usable} aria-pressed={mode === s.id}
-      disabled={usable && !enabled || human.skillsLost}
+      disabled={usable && !enabled || human.skillsLost || human.silenced}
       title={cfg?.hint ?? s.description} onClick={() => {
-        if (s.id === 'longdan' || s.id === 'guose') handleToggleConversion(s.id);
+        if (canOpen) {
+          cancel();
+          setPicker(conversion ?? techniquePicker(human, extra!));
+        } else if (s.id === 'longdan' || s.id === 'guose') handleToggleConversion(s.id);
         else if (cfg) handleActivateSkillPanel(cfg.id);
         else open({ kind: 'hero', heroId: human.heroId });
-      }}>{s.name}<small>{cfg?.used ? '已用' : usable ? '发动' : '详情'}</small></button>;
+      }}>{s.name}<small>{used && !canOpen ? '已用' : usable ? '发动' : '详情'}</small></button>;
   });
   const [canScrollBack, setCanScrollBack] = useState(false);
   const [canScrollForward, setCanScrollForward] = useState(false);
@@ -781,19 +804,21 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
       observer.disconnect();
       scroller.removeEventListener('scroll', measure);
     };
-  }, [human.hand.length]);
+  }, [playable.length]);
   const scroll = (by: number) => hand.current?.scrollBy({ left: by * hand.current.clientWidth * .73, behavior: prefs.reduced ? 'instant' : 'smooth' });
   const majors = events.filter((e): e is Extract<GameEvent, { type: 'SKILL_CUTIN' }> =>
     e.type === 'SKILL_CUTIN' && e.major);
   const cutin = majors.find(e => e.actorId === prompt?.playerId) ??
     majors.find(e => e.actorId === human.id) ?? majors[0];
   const highlight = isHumanPrompt && prompt?.type !== 'PLAY_PHASE';
-  return <main ref={table} className="battle" data-speed={prefs.speed} data-rush={fast}>
+  const gear = available.filter(t => t.id === 'serpent_spear' || t.id === 'wooden_ox');
+  const fan = conversions.get('fan');
+  return <main ref={table} className="battle" data-seats={state.players.length} data-speed={prefs.speed} data-rush={fast}>
     <section className="arena" aria-label="牌桌">
       <div className="turn">
         <strong>{isTurn ? '你' : getHeroName(currentTurnPlayer)}</strong><span>{phases[state.phase]}阶段</span>
       </div>
-      <div className="piles" title="牌堆 / 弃牌堆"><Layers size={17} />{state.drawPile.length}<small>弃 {state.discardPile.length}</small></div>
+      <div className="piles" title={state.edition === 'expanded' ? '扩展牌组 · 161 张' : '经典牌组 · 109 张'}><Layers size={17} />{state.drawPile.length}<small>弃 {state.discardPile.length}</small></div>
       <div className="compass" aria-hidden="true"><i /><i /><i /><i /></div>
       {state.players.slice(1).map(seat)}
       <PlayedCards recent={state.recentShowcase} humanId={human.id}>
@@ -810,6 +835,10 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
     <section className="command" aria-label="出牌区">
       {seat(human)}
       <div className="guide-area" data-urgent={highlight}>
+        {(!!gear.length || !!fan) && !chooseTarget && <div className="quick-targets gear-actions">
+          {gear.map(t => <button key={t.id} onClick={() => { cancel(); setPicker(techniquePicker(human, t)); }}>{t.title}</button>)}
+          {fan && <button onClick={() => { cancel(); setPicker(fan); }}>朱雀羽扇</button>}
+        </div>}
         <span className="guide" role="status">{guidance()}</span>
         {chooseTarget && validTargetIds.length > 0 && <div className="quick-targets">
           {validTargetIds.map(tid => <button key={tid} data-aim-id={tid} aria-pressed={highlightedSelectedTargets.includes(tid)}
@@ -819,8 +848,9 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
       <div className="hand-wrap">
         {canScrollBack && <button className="scroll-cards prev" aria-label="上一组手牌" onClick={() => scroll(-1)}><ChevronLeft /></button>}
         <div className="hand" ref={hand} aria-label="手牌">
-          {!human.hand.length && <span className="no-cards">{human.alive ? '暂无手牌' : '观战中'}</span>}
-          {human.hand.map(card => <PlayingCard key={card.id} card={card} {...evaluateHandCardUi(card)}
+          {!playable.length && <span className="no-cards">{human.alive ? '暂无手牌' : '观战中'}</span>}
+          {playable.map(card => <PlayingCard key={card.id} card={card} {...evaluateHandCardUi(card)}
+            stored={human.stored.includes(card)}
             hongyanActive={hasHero(human, 'xiaoqiao')} onClick={() => handleHandCardClick(card)} />)}
         </div>
         {canScrollForward && <button className="scroll-cards next" aria-label="下一组手牌" onClick={() => scroll(1)}><ChevronRight /></button>}
@@ -830,6 +860,7 @@ export function BattleTableScreen({ state, events, prefs, onDispatch: dispatch, 
         <div className="decisions">{renderActions()}</div>
       </div>
     </section>
+    {picker && <MovePicker picker={picker} human={human} close={() => setPicker(null)} dispatch={onDispatch} />}
     <VfxCanvas events={events} reduced={prefs.reduced || fast} speed={prefs.speed} />
   </main>;
 }

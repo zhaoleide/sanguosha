@@ -4,7 +4,7 @@
 .lobby { display: grid; grid-template-columns: minmax(0,1fr) clamp(480px,41vw,790px); min-height: 0; position: relative }
 .portrait-stage { position: relative; min-width: 0; isolation: isolate; display: flex; align-items: end }
 .full-art { position: absolute; inset: 0 -8% 0 0; width: 108%; height: 100%; z-index: -1; overflow: hidden; background: var(--deep); mask-image: linear-gradient(90deg,#000 82%,transparent 99.8%) }
-.full-art img { position: absolute; top: 0; width: 100%; height: 92%; object-fit: cover; object-position: center 24%; animation: appear .32s ease-out }
+.full-art :is(img,canvas) { position: absolute; top: 0; width: 100%; height: 92%; object-fit: cover; object-position: center 24%; animation: appear .32s ease-out }
 .full-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, #03131999, transparent 26%), linear-gradient(transparent 51%,color-mix(in srgb,var(--deep) 25%, transparent) 62%, var(--deep) 90%) }
 .full-art span { position: absolute; right: 17%; top: 4%; display: flex; align-items: center; gap: 7px; z-index: 1; background: #04121787; color: #fff6d9; font-size: 13px; padding: 7px 12px; border: 1px solid #f8e7bc7d; border-radius: 3px }
 .full-art:hover span { border-color: var(--tan); color: var(--tan) }
@@ -83,7 +83,7 @@
   .lobby { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,42%) minmax(0,1fr) }
   .world.in-lobby { min-height: 550px }
   .full-art { width: 100%; inset: 0; mask-image: none }
-  .full-art img { height: 86%; object-position: 50% 22% }
+  .full-art :is(img,canvas) { height: 86%; object-position: 50% 22% }
   .full-art::after { background: linear-gradient(90deg, #03131990,transparent 26%),linear-gradient(transparent 42%, color-mix(in srgb, var(--deep) 55%, transparent) 61%,var(--deep) 84%) }
   .full-art span { top: 13px; right: 14px; padding: 6px 8px; font-size: 12px }
   .signature { top: 16px; left: 13px }

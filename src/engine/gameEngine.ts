@@ -1,938 +1,40 @@
 import {
-  buildDeck,
-  CARD_META,
-  formatRank,
-  isBlackSuit,
-  isRedSuit,
-  isShaCard,
-  shuffleArray,
-  SUIT_LABEL,
-  SUIT_SYMBOL,
+  buildDeck, CARD_META, isBlackSuit, isRedSuit, isShaCard,
+  shuffleArray, SUIT_LABEL,
 } from './cards';
-import { FACTION_META, HEROES, HERO_LIST, ROLE_META } from './heroes';
 import {
-  CardInstance,
-  CardName,
-  DamageElement,
-  EquipSlot,
-  GameAction,
-  GameEvent,
-  GameState,
-  GameWinner,
-  HeroId,
-  PlayerState,
-  ResolutionFrame,
-  ShowcaseItem,
-  RoleId,
-  Suit,
-  VfxShotStyle,
+  baseHero, FACTION_META, HEROES, HERO_LIST,
+} from './heroes';
+import {
+  CardInstance, EquipSlot, DeckEdition,
+  SeatCount, GameAction, GameEvent, GameState, HeroId,
+  PlayerState, ResolutionFrame, RoleId,
 } from './types';
+import {
+  EngineStepContext, nextEventId, emitLog, emitShowcase, emitDefense,
+  emitCutin, emitVfx, hasHero, effectiveSuit,
+  effectiveDelayedName, pushToDiscard, cardLabel, getPlayer, getHeroName,
+  getAlivePlayersInOrder, getOtherAlivePlayersInOrder, isInAttackRange, hasAnyRegionCard, hasKongchengImmunity,
+  getHandLimit, getLegalTargetsForCard, canRespondWithCard, drawOneFromDeck, drawCards,
+  drawAfterTianxiang, flipJudgeCard, healPlayer, onLoseEquippedCard, removeEquipSlot,
+  checkShangshiAll, adjustHostility, maybeTriggerLongdanChongzhen, maybeTriggerJizhi, handlePlayerDeath,
+  pushTrickWithWuxie, buildTargetZoneOptions, playableCards, conversionsFor, takeCard,
+  maxTargets, forcedTargets,
+} from './rules';
+import { initialStars, beginTurn, bonusDraw, finishTurn, onConvert, onDodge,
+  onPlay, modifyDamage, spreadDamage, rescueSelf, onLoss } from './powers';
+import { asAttack, attack, axeCost, confirmAttack, hitOf, offerIce, showSpear, spearCards } from './attacks';
+import { lightning, resolveCampaign, useCampaignTrick, refuseAttack } from './campaign';
+import { choose } from './choices';
+import { useTechnique } from './useTechnique';
+export * from './rules';
 
 export interface NewGameConfig {
   humanHeroId: HeroId;
+  seatCount?: SeatCount;
+  edition?: DeckEdition;
   preferredRole?: RoleId | 'random';
   rng?: () => number;
-}
-
-interface EngineStepContext {
-  state: GameState;
-  events: GameEvent[];
-  rng: () => number;
-}
-
-function nextEventId(ctx: EngineStepContext): string {
-  ctx.state.eventSeq += 1;
-  return `ev_${ctx.state.eventSeq}`;
-}
-
-function emitLog(
-  ctx: EngineStepContext,
-  text: string,
-  tone: 'normal' | 'highlight' | 'danger' | 'heal' = 'normal'
-): void {
-  const id = nextEventId(ctx);
-  ctx.state.logs.push({
-    id,
-    round: ctx.state.round,
-    text,
-    tone,
-  });
-  if (ctx.state.logs.length > 160) {
-    ctx.state.logs = ctx.state.logs.slice(-160);
-  }
-  ctx.events.push({ id, type: 'LOG', text, tone });
-}
-
-function emitShowcase(
-  ctx: EngineStepContext,
-  actor: PlayerState,
-  card: CardInstance,
-  label: string,
-  effectiveName: CardName = effectiveDelayedName(card),
-  reveal?: ShowcaseItem['reveal']
-): void {
-  const hero = HEROES[actor.heroId];
-  // A display snapshot survives a card moving to discard or being played again.
-  const item = { id: nextEventId(ctx), actorId: actor.id, card: { ...card }, effectiveName, label, reveal };
-  ctx.state.recentShowcase.push({ ...item, actorName: hero.name });
-  if (ctx.state.recentShowcase.length > 6) {
-    ctx.state.recentShowcase = ctx.state.recentShowcase.slice(-6);
-  }
-  ctx.events.push({ type: 'CARD_SHOWCASE', ...item });
-}
-
-function emitDefense(
-  ctx: EngineStepContext,
-  targetId: string,
-  outcome: Extract<GameEvent, { type: 'DEFENSE' }>['outcome']
-): void {
-  // Presentation-only events must not advance the sequence used by Fanjian AI.
-  const id = `def_${ctx.state.eventSeq}_${ctx.events.length}`;
-  ctx.events.push({ id, type: 'DEFENSE', targetId, outcome });
-}
-
-function emitCutin(
-  ctx: EngineStepContext,
-  actor: PlayerState,
-  skillId: string,
-  major = true
-): void {
-  if (actor.skillsLost) return;
-  const hero = HEROES[actor.heroId];
-  const skill = hero.skills.find((s) => s.id === skillId);
-  if (!skill) return;
-  ctx.events.push({
-    id: nextEventId(ctx),
-    type: 'SKILL_CUTIN',
-    actorId: actor.id,
-    heroId: actor.heroId,
-    skillId,
-    skillName: skill.name,
-    quote: skill.quote,
-    major,
-  });
-}
-
-function strikeStyle(actor: PlayerState, element: DamageElement): VfxShotStyle {
-  if (element !== 'normal') return element;
-  return actor.heroId === 'zhaoyun' ? 'spear' : 'slash';
-}
-
-function emitVfx(
-  ctx: EngineStepContext,
-  fromId: string,
-  toId: string,
-  style: VfxShotStyle
-): void {
-  ctx.events.push({
-    id: nextEventId(ctx),
-    type: 'VFX_SHOT',
-    fromId,
-    toId,
-    style,
-  });
-}
-
-export function hasHero(player: PlayerState, heroId: HeroId): boolean {
-  return !player.skillsLost && player.heroId === heroId;
-}
-
-export function effectiveSuit(player: PlayerState, card: CardInstance): Suit {
-  if (hasHero(player, 'xiaoqiao') && card.suit === 'spade') {
-    return 'heart';
-  }
-  return card.suit;
-}
-
-export function effectiveDelayedName(card: CardInstance): CardName {
-  return card.asDelayedTrick ?? card.name;
-}
-
-function pushToDiscard(state: GameState, ...cards: CardInstance[]): void {
-  for (const c of cards) {
-    delete c.asDelayedTrick;
-    state.discardPile.push(c);
-  }
-}
-
-export function cardLabel(card: CardInstance): string {
-  const title = card.asDelayedTrick
-    ? `${CARD_META[card.asDelayedTrick].title}·${CARD_META[card.name].title}`
-    : CARD_META[card.name].title;
-  return `【${title}】(${SUIT_SYMBOL[card.suit]}${formatRank(card.rank)})`;
-}
-
-export function getPlayer(state: GameState, playerId: string): PlayerState {
-  const found = state.players.find((p) => p.id === playerId);
-  if (!found) {
-    throw new Error(`Player not found: ${playerId}`);
-  }
-  return found;
-}
-
-export function getHeroName(player: PlayerState): string {
-  return HEROES[player.heroId].name;
-}
-
-export function getAlivePlayersInOrder(
-  state: GameState,
-  startPlayerId?: string
-): PlayerState[] {
-  const alive = state.players.filter((p) => p.alive);
-  if (!startPlayerId || alive.length === 0) return alive;
-  const startIdx = alive.findIndex((p) => p.id === startPlayerId);
-  if (startIdx === -1) {
-    const orig = state.players.find((p) => p.id === startPlayerId);
-    if (!orig) return alive;
-    return [...alive].sort((a, b) => {
-      const da = (a.seat - orig.seat + state.players.length) % state.players.length;
-      const db = (b.seat - orig.seat + state.players.length) % state.players.length;
-      return da - db;
-    });
-  }
-  return [...alive.slice(startIdx), ...alive.slice(0, startIdx)];
-}
-
-export function getOtherAlivePlayersInOrder(
-  state: GameState,
-  sourcePlayerId: string
-): PlayerState[] {
-  return getAlivePlayersInOrder(state, sourcePlayerId).filter(
-    (p) => p.id !== sourcePlayerId
-  );
-}
-
-export function getDistance(
-  state: GameState,
-  fromId: string,
-  toId: string
-): number {
-  if (fromId === toId) return 0;
-  const alive = state.players.filter((p) => p.alive);
-  const i1 = alive.findIndex((p) => p.id === fromId);
-  const i2 = alive.findIndex((p) => p.id === toId);
-  if (i1 === -1 || i2 === -1) return 99;
-  const n = alive.length;
-  const cw = (i2 - i1 + n) % n;
-  const ccw = (i1 - i2 + n) % n;
-  let dist = Math.min(cw, ccw);
-  const from = alive[i1];
-  const to = alive[i2];
-  if (from.equips.minusHorse) dist -= 1;
-  if (to.equips.plusHorse) dist += 1;
-  return Math.max(1, dist);
-}
-
-export function getAttackRange(player: PlayerState): number {
-  if (player.unlimitedRangeThisTurn) return 99;
-  if (!player.equips.weapon) return 1;
-  return CARD_META[player.equips.weapon.name].weaponRange ?? 1;
-}
-
-export function isInAttackRange(
-  state: GameState,
-  fromId: string,
-  toId: string
-): boolean {
-  if (fromId === toId) return false;
-  const from = getPlayer(state, fromId);
-  const to = getPlayer(state, toId);
-  if (!from.alive || !to.alive) return false;
-  if (from.unlimitedRangeThisTurn) return true;
-  return getDistance(state, fromId, toId) <= getAttackRange(from);
-}
-
-export function hasAnyRegionCard(player: PlayerState): boolean {
-  return (
-    player.hand.length > 0 ||
-    Boolean(
-      player.equips.weapon ||
-        player.equips.armor ||
-        player.equips.plusHorse ||
-        player.equips.minusHorse
-    ) ||
-    player.judges.length > 0
-  );
-}
-
-export function hasKongchengImmunity(player: PlayerState): boolean {
-  return hasHero(player, 'zhugeliang') && player.hand.length === 0;
-}
-
-export function canPlayMoreSha(player: PlayerState): boolean {
-  if (player.equips.weapon?.name === 'zhuge_crossbow') return true;
-  return player.shaUsedCount < 1 + player.extraShaAllowance;
-}
-
-export function getHandLimit(player: PlayerState): number {
-  let limit = Math.max(0, player.hp);
-  if (hasHero(player, 'zhouyu')) {
-    limit = Math.max(limit, player.maxHp);
-  }
-  if (hasHero(player, 'lvlingqi') && player.hp < player.maxHp) {
-    limit += 2;
-  }
-  return limit;
-}
-
-export function getLegalTargetsForCard(
-  state: GameState,
-  playerId: string,
-  card: CardInstance,
-  asCardName?: CardName
-): { playable: boolean; requiresTarget: boolean; validTargetIds: string[] } {
-  const player = getPlayer(state, playerId);
-  const effectiveName = asCardName ?? card.name;
-
-  if (asCardName && asCardName !== card.name) {
-    const validLongdan =
-      hasHero(player, 'zhaoyun') && card.name === 'shan' && asCardName === 'sha';
-    const validGuose =
-      hasHero(player, 'daqiao') &&
-      effectiveSuit(player, card) === 'diamond' &&
-      asCardName === 'lebusishu';
-    if (!validLongdan && !validGuose) {
-      return { playable: false, requiresTarget: false, validTargetIds: [] };
-    }
-  }
-
-  const others = getOtherAlivePlayersInOrder(state, playerId);
-  const ignoreTrickDist =
-    hasHero(player, 'huangyueying') || player.unlimitedRangeThisTurn;
-
-  if (isShaCard(effectiveName)) {
-    if (!canPlayMoreSha(player)) {
-      return { playable: false, requiresTarget: true, validTargetIds: [] };
-    }
-    const targets = others
-      .filter(
-        (t) =>
-          isInAttackRange(state, playerId, t.id) && !hasKongchengImmunity(t)
-      )
-      .map((t) => t.id);
-    return {
-      playable: targets.length > 0,
-      requiresTarget: true,
-      validTargetIds: targets,
-    };
-  }
-
-  switch (effectiveName) {
-    case 'shan':
-    case 'wuxie':
-      return { playable: false, requiresTarget: false, validTargetIds: [] };
-
-    case 'tao':
-      return {
-        playable: player.hp < player.maxHp,
-        requiresTarget: false,
-        validTargetIds: [],
-      };
-
-    case 'jiu':
-      return {
-        playable: !player.jiuUsedThisTurn && !player.jiuActive,
-        requiresTarget: false,
-        validTargetIds: [],
-      };
-
-    case 'wuzhong':
-      return { playable: true, requiresTarget: false, validTargetIds: [] };
-
-    case 'taoyuan':
-      return {
-        playable: state.players.some((p) => p.alive && p.hp < p.maxHp),
-        requiresTarget: false,
-        validTargetIds: [],
-      };
-
-    case 'nanman':
-    case 'wanjian':
-      return {
-        playable: others.length > 0,
-        requiresTarget: false,
-        validTargetIds: [],
-      };
-
-    case 'guohe': {
-      const targets = others.filter((t) => hasAnyRegionCard(t)).map((t) => t.id);
-      return {
-        playable: targets.length > 0,
-        requiresTarget: true,
-        validTargetIds: targets,
-      };
-    }
-
-    case 'shunshou': {
-      const targets = others
-        .filter(
-          (t) =>
-            (ignoreTrickDist || getDistance(state, playerId, t.id) <= 1) &&
-            hasAnyRegionCard(t)
-        )
-        .map((t) => t.id);
-      return {
-        playable: targets.length > 0,
-        requiresTarget: true,
-        validTargetIds: targets,
-      };
-    }
-
-    case 'juedou': {
-      const targets = others
-        .filter((t) => !hasKongchengImmunity(t))
-        .map((t) => t.id);
-      return {
-        playable: targets.length > 0,
-        requiresTarget: true,
-        validTargetIds: targets,
-      };
-    }
-
-    case 'lebusishu': {
-      const targets = others
-        .filter(
-          (t) =>
-            !t.judges.some((j) => effectiveDelayedName(j) === 'lebusishu')
-        )
-        .map((t) => t.id);
-      return {
-        playable: targets.length > 0,
-        requiresTarget: true,
-        validTargetIds: targets,
-      };
-    }
-
-    case 'bingliang': {
-      const targets = others
-        .filter(
-          (t) =>
-            (ignoreTrickDist || getDistance(state, playerId, t.id) <= 1) &&
-            !t.judges.some((j) => effectiveDelayedName(j) === 'bingliang')
-        )
-        .map((t) => t.id);
-      return {
-        playable: targets.length > 0,
-        requiresTarget: true,
-        validTargetIds: targets,
-      };
-    }
-
-    default: {
-      if (CARD_META[effectiveName].category === 'equip') {
-        return { playable: true, requiresTarget: false, validTargetIds: [] };
-      }
-      return { playable: false, requiresTarget: false, validTargetIds: [] };
-    }
-  }
-}
-
-export function canRespondWithCard(
-  player: PlayerState,
-  card: CardInstance,
-  needed: 'shan' | 'sha' | 'tao_or_jiu' | 'tao' | 'wuxie',
-  state?: GameState
-): { valid: boolean; conversionSkill?: 'longdan' | 'qingguo' | 'jijiu' } {
-  const efSuit = effectiveSuit(player, card);
-  const isOutOfTurn = state
-    ? state.players[state.turnIndex]?.id !== player.id
-    : true;
-
-  if (needed === 'shan') {
-    if (card.name === 'shan') return { valid: true };
-    if (hasHero(player, 'zhaoyun') && isShaCard(card.name)) {
-      return { valid: true, conversionSkill: 'longdan' };
-    }
-    if (hasHero(player, 'zhenji') && isBlackSuit(efSuit)) {
-      return { valid: true, conversionSkill: 'qingguo' };
-    }
-    return { valid: false };
-  }
-
-  if (needed === 'sha') {
-    if (isShaCard(card.name)) return { valid: true };
-    if (hasHero(player, 'zhaoyun') && card.name === 'shan') {
-      return { valid: true, conversionSkill: 'longdan' };
-    }
-    return { valid: false };
-  }
-
-  if (needed === 'tao') {
-    if (card.name === 'tao') return { valid: true };
-    if (hasHero(player, 'huatuo') && isOutOfTurn && isRedSuit(efSuit)) {
-      return { valid: true, conversionSkill: 'jijiu' };
-    }
-    return { valid: false };
-  }
-
-  if (needed === 'tao_or_jiu') {
-    if (card.name === 'tao' || card.name === 'jiu') return { valid: true };
-    if (hasHero(player, 'huatuo') && isOutOfTurn && isRedSuit(efSuit)) {
-      return { valid: true, conversionSkill: 'jijiu' };
-    }
-    return { valid: false };
-  }
-
-  if (needed === 'wuxie') {
-    return { valid: card.name === 'wuxie' };
-  }
-
-  return { valid: false };
-}
-
-function drawOneFromDeck(ctx: EngineStepContext): CardInstance | null {
-  if (ctx.state.drawPile.length === 0) {
-    if (ctx.state.discardPile.length === 0) return null;
-    ctx.state.drawPile = shuffleArray(ctx.state.discardPile, ctx.rng);
-    ctx.state.discardPile = [];
-    emitLog(ctx, '牌堆已尽，洗混弃牌堆重铸新牌堆。', 'normal');
-  }
-  return ctx.state.drawPile.shift() ?? null;
-}
-
-function drawCards(
-  ctx: EngineStepContext,
-  player: PlayerState,
-  count: number
-): CardInstance[] {
-  const drawn: CardInstance[] = [];
-  for (let i = 0; i < count; i++) {
-    const top = drawOneFromDeck(ctx);
-    if (!top) break;
-    player.hand.push(top);
-    drawn.push(top);
-  }
-  return drawn;
-}
-
-function drawAfterTianxiang(ctx: EngineStepContext, target: PlayerState) {
-  const lost = target.maxHp - target.hp;
-  if (!target.alive || target.hp <= 0 || lost <= 0) return;
-  const count = drawCards(ctx, target, lost).length;
-  emitLog(ctx, `${getHeroName(target)} 因【天香】余韵摸了 ${count} 张牌。`, 'highlight');
-}
-
-function flipJudgeCard(
-  ctx: EngineStepContext,
-  judgingPlayer: PlayerState,
-  reasonTitle: string,
-  checkPass: (card: CardInstance, efSuit: Suit) => boolean
-): { card: CardInstance | null; efSuit: Suit; passed: boolean } {
-  const card = drawOneFromDeck(ctx);
-  if (!card) {
-    return { card: null, efSuit: 'heart', passed: true };
-  }
-  const efSuit = effectiveSuit(judgingPlayer, card);
-  const passed = checkPass(card, efSuit);
-
-  ctx.events.push({
-    id: nextEventId(ctx),
-    type: 'JUDGE',
-    playerId: judgingPlayer.id,
-    reason: reasonTitle,
-    card,
-    passed,
-  });
-
-  const hongyanNote =
-    efSuit !== card.suit ? `（红颜视同${SUIT_LABEL[efSuit]}）` : '';
-  emitShowcase(
-    ctx,
-    judgingPlayer,
-    card,
-    `${reasonTitle}判定${hongyanNote}`, card.name, 'deck'
-  );
-  emitLog(
-    ctx,
-    `${getHeroName(judgingPlayer)} 的【${reasonTitle}】判定结果为 ${cardLabel(card)}${hongyanNote}。`,
-    'highlight'
-  );
-
-  if (judgingPlayer.alive && hasHero(judgingPlayer, 'guojia')) {
-    judgingPlayer.hand.push(card);
-    emitCutin(ctx, judgingPlayer, 'tiandu', false);
-    emitLog(
-      ctx,
-      `${getHeroName(judgingPlayer)} 发动【天妒】，收下判定牌 ${cardLabel(card)}。`,
-      'highlight'
-    );
-  } else {
-    pushToDiscard(ctx.state, card);
-  }
-  return { card, efSuit, passed };
-}
-
-function healPlayer(
-  ctx: EngineStepContext,
-  target: PlayerState,
-  amount: number,
-  reason: string
-): void {
-  if (!target.alive || target.hp >= target.maxHp || amount <= 0) return;
-  const actual = Math.min(amount, target.maxHp - target.hp);
-  target.hp += actual;
-  ctx.events.push({
-    id: nextEventId(ctx),
-    type: 'HEAL',
-    targetId: target.id,
-    amount: actual,
-  });
-  emitLog(
-    ctx,
-    `${getHeroName(target)} 因${reason}回复 ${actual} 点体力（当前 ${target.hp}/${target.maxHp}）。`,
-    'heal'
-  );
-}
-
-function onLoseEquippedCard(
-  ctx: EngineStepContext,
-  owner: PlayerState,
-  lostCard: CardInstance
-): void {
-  if (!owner.alive) return;
-  if (lostCard.name === 'silver_lion' && owner.hp < owner.maxHp) {
-    healPlayer(ctx, owner, 1, '失去【白银狮子】');
-  }
-  if (hasHero(owner, 'sunshangxiang')) {
-    drawCards(ctx, owner, 2);
-    emitCutin(ctx, owner, 'xiaoji', true);
-    emitLog(
-      ctx,
-      `${getHeroName(owner)} 发动【枭姬】，失去装备 ${cardLabel(lostCard)} 后摸两张牌！`,
-      'highlight'
-    );
-  }
-}
-
-function removeEquipSlot(
-  owner: PlayerState,
-  slot: EquipSlot
-): CardInstance | null {
-  const existing = owner.equips[slot];
-  owner.equips[slot] = null;
-  return existing;
-}
-
-function checkShangshiAll(ctx: EngineStepContext): void {
-  if (ctx.state.winner) return;
-  const top = ctx.state.stack[ctx.state.stack.length - 1];
-  for (const p of ctx.state.players) {
-    if (!p.alive || !hasHero(p, 'zhangchunhua')) continue;
-    // Skip during Zhang Chunhua's own discard phase before she discards
-    if (
-      top &&
-      top.type === 'TURN_FLOW' &&
-      top.playerId === p.id &&
-      top.phase === 'discard'
-    ) {
-      continue;
-    }
-    const lostHp = p.maxHp - p.hp;
-    if (lostHp > 0 && p.hand.length < lostHp) {
-      const need = lostHp - p.hand.length;
-      const drawn = drawCards(ctx, p, need);
-      if (drawn.length > 0) {
-        emitCutin(ctx, p, 'shangshi', false);
-        emitLog(
-          ctx,
-          `${getHeroName(p)} 触发【伤逝】，补摸 ${drawn.length} 张手牌！`,
-          'highlight'
-        );
-      }
-    }
-  }
-}
-
-function adjustHostility(
-  state: GameState,
-  actorId: string,
-  targetId: string,
-  kind: 'attack' | 'help'
-): void {
-  if (actorId === targetId) return;
-  const actor = getPlayer(state, actorId);
-  const target = getPlayer(state, targetId);
-  if (actor.role === 'monarch') return;
-
-  if (target.role === 'monarch') {
-    const delta = kind === 'attack' ? 50 : -55;
-    actor.monarchHostility = Math.max(
-      -100,
-      Math.min(100, actor.monarchHostility + delta)
-    );
-  } else if (target.monarchHostility >= 45) {
-    const delta = kind === 'attack' ? -30 : 30;
-    actor.monarchHostility = Math.max(
-      -100,
-      Math.min(100, actor.monarchHostility + delta)
-    );
-  } else if (target.monarchHostility <= -45) {
-    const delta = kind === 'attack' ? 30 : -25;
-    actor.monarchHostility = Math.max(
-      -100,
-      Math.min(100, actor.monarchHostility + delta)
-    );
-  }
-}
-
-function maybeTriggerLongdanChongzhen(
-  ctx: EngineStepContext,
-  player: PlayerState,
-  actionDesc: string
-): void {
-  emitCutin(ctx, player, 'longdan', player.longdanDrawsThisTurn === 0);
-  if (player.longdanDrawsThisTurn < 2) {
-    player.longdanDrawsThisTurn += 1;
-    drawCards(ctx, player, 1);
-    emitLog(
-      ctx,
-      `${getHeroName(player)} 发动【龙胆·冲阵】${actionDesc}，并摸一张牌！`,
-      'highlight'
-    );
-  } else {
-    emitLog(ctx, `${getHeroName(player)} 发动【龙胆】${actionDesc}！`, 'highlight');
-  }
-}
-
-function maybeTriggerJizhi(
-  ctx: EngineStepContext,
-  player: PlayerState,
-  trickTitle: string
-): void {
-  if (hasHero(player, 'huangyueying')) {
-    drawCards(ctx, player, 1);
-    emitCutin(ctx, player, 'jizhi', false);
-    emitLog(
-      ctx,
-      `${getHeroName(player)} 使用【${trickTitle}】触发【集智】，摸一张牌！`,
-      'highlight'
-    );
-  }
-}
-
-function evaluateWinner(state: GameState): GameWinner | null {
-  const monarch = state.players.find((p) => p.role === 'monarch');
-  const alive = state.players.filter((p) => p.alive);
-  if (!monarch) return null;
-
-  if (!monarch.alive) {
-    if (alive.length === 1 && alive[0].role === 'renegade') {
-      return {
-        winningTeam: 'renegade',
-        winnerIds: [alive[0].id],
-        summary: `内奸 ${getHeroName(alive[0])} 运筹帷幄笑到最后，独霸天下！`,
-      };
-    }
-    const rebels = state.players
-      .filter((p) => p.role === 'rebel')
-      .map((p) => p.id);
-    return {
-      winningTeam: 'rebel',
-      winnerIds: rebels,
-      summary: '主公陨落，反贼阵营推翻旧朝赢得胜利！',
-    };
-  }
-
-  const anyHostileAlive = alive.some(
-    (p) => p.role === 'rebel' || p.role === 'renegade'
-  );
-  if (!anyHostileAlive) {
-    const winners = state.players
-      .filter((p) => p.role === 'monarch' || p.role === 'loyalist')
-      .map((p) => p.id);
-    return {
-      winningTeam: 'monarch_loyalist',
-      winnerIds: winners,
-      summary: '乱党尽除，主公与忠臣匡扶天下赢得胜利！',
-    };
-  }
-
-  return null;
-}
-
-function handlePlayerDeath(
-  ctx: EngineStepContext,
-  deadPlayer: PlayerState,
-  killerId: string | null
-): void {
-  const hadDuanchang = !deadPlayer.skillsLost && deadPlayer.heroId === 'caiwenji';
-  deadPlayer.alive = false;
-  deadPlayer.hp = 0;
-  deadPlayer.roleRevealed = true;
-
-  ctx.events.push({
-    id: nextEventId(ctx),
-    type: 'DEATH',
-    playerId: deadPlayer.id,
-    role: deadPlayer.role,
-  });
-
-  const killerName = killerId
-    ? getHeroName(getPlayer(ctx.state, killerId))
-    : '天命';
-  emitLog(
-    ctx,
-    `${getHeroName(deadPlayer)} 阵亡（身份亮出：【${ROLE_META[deadPlayer.role].label}】，击杀来源：${killerName}）！`,
-    'danger'
-  );
-
-  const winner = evaluateWinner(ctx.state);
-  if (winner) {
-    for (const p of ctx.state.players) {
-      p.roleRevealed = true;
-    }
-    ctx.state.winner = winner;
-    ctx.state.stack = [];
-    ctx.state.prompt = null;
-    emitLog(ctx, `🏆 ${winner.summary}`, 'highlight');
-    return;
-  }
-
-  pushToDiscard(ctx.state, ...deadPlayer.hand, ...deadPlayer.judges);
-  deadPlayer.hand = [];
-  deadPlayer.judges = [];
-  const slots: EquipSlot[] = ['weapon', 'armor', 'plusHorse', 'minusHorse'];
-  for (const s of slots) {
-    const eq = deadPlayer.equips[s];
-    if (eq) {
-      pushToDiscard(ctx.state, eq);
-      deadPlayer.equips[s] = null;
-    }
-  }
-
-  if (killerId) {
-    const killer = getPlayer(ctx.state, killerId);
-    if (killer.alive) {
-      // Cai Wenji Duanchang
-      if (hadDuanchang && !killer.skillsLost) {
-        killer.skillsLost = true;
-        ctx.events.push({
-          id: nextEventId(ctx),
-          type: 'SKILL_CUTIN',
-          actorId: deadPlayer.id,
-          heroId: 'caiwenji',
-          skillId: 'duanchang',
-          skillName: '断肠',
-          quote: HEROES.caiwenji.skills[1].quote,
-          major: true,
-        });
-        emitLog(
-          ctx,
-          `💔 ${getHeroName(deadPlayer)} 遗音【断肠】，${getHeroName(killer)} 失去全部武将技能！`,
-          'danger'
-        );
-      }
-
-      if (deadPlayer.role === 'rebel') {
-        drawCards(ctx, killer, 3);
-        emitLog(
-          ctx,
-          `${getHeroName(killer)} 讨伐反贼立功，奖励摸三张牌！`,
-          'highlight'
-        );
-      } else if (
-        deadPlayer.role === 'loyalist' &&
-        killer.role === 'monarch'
-      ) {
-        pushToDiscard(ctx.state, ...killer.hand);
-        killer.hand = [];
-        for (const s of slots) {
-          const eq = killer.equips[s];
-          if (eq) {
-            pushToDiscard(ctx.state, eq);
-            killer.equips[s] = null;
-          }
-        }
-        emitLog(
-          ctx,
-          `主公 ${getHeroName(killer)} 误杀忠臣，痛失全部手牌与装备！`,
-          'danger'
-        );
-      }
-    }
-  }
-}
-
-function pushTrickWithWuxie(
-  state: GameState,
-  trickCard: CardInstance,
-  trickName: CardName,
-  sourceId: string,
-  targetId: string,
-  onResolvedFrame: ResolutionFrame
-): void {
-  const askOrder = getAlivePlayersInOrder(state, sourceId)
-    .filter((p) => p.hand.some((c) => c.name === 'wuxie'))
-    .map((p) => p.id);
-
-  if (askOrder.length === 0) {
-    state.stack.push(onResolvedFrame);
-    return;
-  }
-
-  state.stack.push({
-    type: 'ASK_WUXIE',
-    trickCard,
-    trickName,
-    sourceId,
-    targetId,
-    currentlyNegated: false,
-    askOrder,
-    cursor: 0,
-    onResolvedFrame,
-  });
-}
-
-function buildTargetZoneOptions(
-  target: PlayerState,
-  onlyHorses = false
-): Array<{
-  zone: 'hand' | 'equip' | 'judge';
-  cardId: string;
-  label: string;
-  slot?: EquipSlot;
-}> {
-  const opts: Array<{
-    zone: 'hand' | 'equip' | 'judge';
-    cardId: string;
-    label: string;
-    slot?: EquipSlot;
-  }> = [];
-
-  if (!onlyHorses && target.hand.length > 0) {
-    opts.push({
-      zone: 'hand',
-      cardId: target.hand[0].id,
-      label: `手牌（随机抽取 1 张，共 ${target.hand.length} 张）`,
-    });
-  }
-
-  const slots: EquipSlot[] = onlyHorses
-    ? ['plusHorse', 'minusHorse']
-    : ['weapon', 'armor', 'plusHorse', 'minusHorse'];
-  for (const slot of slots) {
-    const eq = target.equips[slot];
-    if (eq) {
-      opts.push({
-        zone: 'equip',
-        cardId: eq.id,
-        slot,
-        label: `装备区 · ${cardLabel(eq)}`,
-      });
-    }
-  }
-
-  if (!onlyHorses) {
-    for (const j of target.judges) {
-      opts.push({
-        zone: 'judge',
-        cardId: j.id,
-        label: `判定区 · ${cardLabel(j)}`,
-      });
-    }
-  }
-
-  return opts;
 }
 
 export function createGame(config: NewGameConfig): {
@@ -940,6 +42,8 @@ export function createGame(config: NewGameConfig): {
   events: GameEvent[];
 } {
   const rng = config.rng ?? Math.random;
+  const seats = config.seatCount ?? 5;
+  const edition = config.edition ?? (seats === 8 ? 'expanded' : 'classic');
   const rolesPool: RoleId[] = [
     'monarch',
     'loyalist',
@@ -947,6 +51,8 @@ export function createGame(config: NewGameConfig): {
     'rebel',
     'renegade',
   ];
+
+  if (seats === 8) rolesPool.push('loyalist', 'rebel', 'rebel');
 
   let humanRole: RoleId;
   if (config.preferredRole && config.preferredRole !== 'random') {
@@ -960,13 +66,19 @@ export function createGame(config: NewGameConfig): {
   remainingRoles.splice(rIdx, 1);
   const shuffledAiRoles = shuffleArray(remainingRoles, rng);
 
+  const families = new Set([baseHero(config.humanHeroId)]);
   const availableAiHeroes = shuffleArray(
     HERO_LIST.map((h) => h.id).filter((id) => id !== config.humanHeroId),
     rng
-  );
+  ).filter(id => {
+    const base = baseHero(id);
+    if (families.has(base)) return false;
+    families.add(base);
+    return true;
+  });
 
   // Reserve the preferred monarch before any earlier AI seat can take that hero.
-  const monarchCandidates: HeroId[] = (['caocao', 'sunquan'] as HeroId[]).filter(
+  const monarchCandidates: HeroId[] = (['caocao', 'sunquan', 'liubei', 'yuanshao'] as HeroId[]).filter(
     (id) => id !== config.humanHeroId && availableAiHeroes.includes(id)
   );
   const pickedAiMonarch =
@@ -982,7 +94,7 @@ export function createGame(config: NewGameConfig): {
   const allRoles: RoleId[] = [humanRole, ...shuffledAiRoles];
 
   let aiHeroCursor = 0;
-  for (let seat = 0; seat < 5; seat++) {
+  for (let seat = 0; seat < seats; seat++) {
     const isHuman = seat === 0;
     const role = allRoles[seat];
     let heroId: HeroId;
@@ -1015,8 +127,12 @@ export function createGame(config: NewGameConfig): {
         armor: null,
         plusHorse: null,
         minusHorse: null,
+        treasure: null,
       },
       judges: [],
+      stored: [], stars: [], turnUses: {},
+      chained: false, faceDown: false, silenced: false, awakened: false,
+      limitedUsed: false, shield: 0, rage: 0,
       shaUsedCount: 0,
       extraShaAllowance: 0,
       unlimitedRangeThisTurn: false,
@@ -1037,9 +153,10 @@ export function createGame(config: NewGameConfig): {
   }
 
   const monarchIdx = players.findIndex((p) => p.role === 'monarch');
-  const deck = buildDeck(rng);
+  const deck = buildDeck(rng, edition);
 
   const state: GameState = {
+    edition,
     round: 1,
     turnIndex: monarchIdx,
     phase: 'prepare',
@@ -1064,10 +181,11 @@ export function createGame(config: NewGameConfig): {
   for (const p of state.players) {
     drawCards(ctx, p, 4);
   }
+  for (const p of state.players) initialStars(ctx, p);
   const monarch = state.players[monarchIdx];
   emitLog(
     ctx,
-    `牌局开启！主公为 ${getHeroName(monarch)}（${FACTION_META[HEROES[monarch.heroId].faction].label}），其余四席暗置身份，各摸四张起始手牌。`,
+    `牌局开启！主公为 ${getHeroName(monarch)}（${FACTION_META[HEROES[monarch.heroId].faction].label}），其余${seats - 1}席暗置身份，各摸四张起始手牌。`,
     'highlight'
   );
 
@@ -1108,6 +226,17 @@ function advanceEngine(ctx: EngineStepContext): void {
     if (!top) break;
 
     switch (top.type) {
+      case 'FEAST':
+      case 'TRICK_PART':
+      case 'FORCE_SHA':
+      case 'COMPARE':
+      case 'BURN':
+      case 'AXE':
+      case 'AFTER_HIT':
+      case 'BONUS_DRAW':
+        resolveCampaign(ctx, top);
+        break;
+
       case 'TURN_FLOW': {
         const player = getPlayer(ctx.state, top.playerId);
         if (!player.alive) {
@@ -1141,6 +270,12 @@ function advanceEngine(ctx: EngineStepContext): void {
           );
 
           top.phase = 'judge';
+
+          if (!beginTurn(ctx, player)) {
+            ctx.state.stack.pop();
+            pushNextAliveTurn(ctx);
+            break;
+          }
 
           // Zhen Ji Luoshen
           if (hasHero(player, 'zhenji')) {
@@ -1218,7 +353,7 @@ function advanceEngine(ctx: EngineStepContext): void {
             top.phase = 'play';
             break;
           }
-          let drawCount = 2;
+          let drawCount = 2 + bonusDraw(ctx, player);
           if (hasHero(player, 'zhouyu')) {
             drawCount += 1;
             emitCutin(ctx, player, 'yingzi', false);
@@ -1235,7 +370,7 @@ function advanceEngine(ctx: EngineStepContext): void {
               `${getHeroName(player)} 触发【神威】，摸三张牌且本回合手牌上限+2。`,
               'highlight'
             );
-          } else {
+          } else if (drawCount === 2) {
             emitLog(ctx, `${getHeroName(player)} 摸了两张牌。`, 'normal');
           }
           drawCards(ctx, player, drawCount);
@@ -1286,7 +421,7 @@ function advanceEngine(ctx: EngineStepContext): void {
 
         if (top.phase === 'discard') {
           player.jiuActive = false;
-          const limit = getHandLimit(player);
+          const limit = getHandLimit(player, ctx.state);
           const excess = player.hand.length - limit;
           if (excess > 0) {
             ctx.state.prompt = {
@@ -1302,6 +437,11 @@ function advanceEngine(ctx: EngineStepContext): void {
         }
 
         if (top.phase === 'finish') {
+          if (!player.turnUses.finished) {
+            player.turnUses.finished = true;
+            finishTurn(ctx, player);
+            if (ctx.state.stack.at(-1) !== top) break;
+          }
           if (player.alive && hasHero(player, 'diaochan')) {
             const count = player.hand.length === 0 ? 2 : 1;
             drawCards(ctx, player, count);
@@ -1348,7 +488,7 @@ function advanceEngine(ctx: EngineStepContext): void {
           const candidate = getPlayer(ctx.state, top.askOrder[top.cursor]);
           if (
             candidate.alive &&
-            candidate.hand.some((c) => c.name === 'wuxie')
+            playableCards(candidate).some((c) => c.name === 'wuxie')
           ) {
             break;
           }
@@ -1361,7 +501,8 @@ function advanceEngine(ctx: EngineStepContext): void {
             const target = getPlayer(ctx.state, top.targetId);
             emitDefense(ctx, target.id, 'counter');
             if (top.onResolvedFrame.type === 'RESOLVE_DELAYED_JUDGE') {
-              pushToDiscard(ctx.state, top.onResolvedFrame.trickCard);
+              if (top.trickName === 'shandian') lightning(ctx, target, top.onResolvedFrame.trickCard, true);
+              else pushToDiscard(ctx.state, top.onResolvedFrame.trickCard);
             }
             emitLog(
               ctx,
@@ -1394,6 +535,10 @@ function advanceEngine(ctx: EngineStepContext): void {
         ctx.state.stack.pop();
         const player = getPlayer(ctx.state, top.playerId);
         const effName = effectiveDelayedName(top.trickCard);
+        if (effName === 'shandian') {
+          lightning(ctx, player, top.trickCard);
+          break;
+        }
         pushToDiscard(ctx.state, top.trickCard);
         if (!player.alive) break;
 
@@ -1505,7 +650,7 @@ function advanceEngine(ctx: EngineStepContext): void {
         const options = buildTargetZoneOptions(
           target,
           top.mode === 'discard_horse'
-        );
+        ).filter(o => top.mode !== 'ice' || o.zone !== 'judge');
         if (options.length === 0) {
           ctx.state.stack.pop();
           break;
@@ -1584,6 +729,11 @@ function advanceEngine(ctx: EngineStepContext): void {
         top.cursor += 1;
         const target = getPlayer(ctx.state, targetId);
         if (!target.alive) break;
+        if (top.trickName !== 'taoyuan' && target.equips.armor?.name === 'rattan') {
+          emitDefense(ctx, target.id, 'guard');
+          emitLog(ctx, getHeroName(target) + '的【藤甲】抵挡了【' + CARD_META[top.trickName].title + '】。');
+          break;
+        }
         if (top.trickName === 'taoyuan' && target.hp >= target.maxHp) {
           break;
         }
@@ -1702,8 +852,16 @@ function advanceEngine(ctx: EngineStepContext): void {
           }
         }
 
+        confirmAttack(ctx, top, source, target);
+        if (ctx.state.prompt) break;
+        if (!top.ignoreArmor && target.equips.armor?.name === 'rattan' && top.element === 'normal') {
+          ctx.state.stack.pop();
+          emitDefense(ctx, target.id, 'guard');
+          emitLog(ctx, getHeroName(target) + '的【藤甲】抵挡了普通杀。');
+          break;
+        }
         if (
-          !top.ignoreArmor &&
+          !top.ignoreArmor && !top.colorless &&
           target.equips.armor?.name === 'renwang_shield' &&
           isBlackSuit(effectiveSuit(source, top.shaCard))
         ) {
@@ -1717,6 +875,11 @@ function advanceEngine(ctx: EngineStepContext): void {
           break;
         }
 
+        if (top.unavoidable) {
+          ctx.state.stack.pop();
+          ctx.state.stack.push(hitOf(top));
+          break;
+        }
         if (top.shansProvided >= top.shansNeeded) {
           ctx.state.stack.pop();
           emitDefense(ctx, target.id, 'dodge');
@@ -1726,6 +889,10 @@ function advanceEngine(ctx: EngineStepContext): void {
             'normal'
           );
 
+          if (source.alive && source.equips.weapon?.name === 'stone_axe' && axeCost(source).length >= 2) {
+            ctx.state.stack.push({ type: 'AXE', sourceId: source.id, targetId: target.id, hit: hitOf(top) });
+          }
+          onDodge(ctx, target, source);
           // Guan Yinping Huxiao
           if (source.alive && hasHero(source, 'guanyinping')) {
             source.extraShaAllowance += 1;
@@ -1742,7 +909,7 @@ function advanceEngine(ctx: EngineStepContext): void {
             target.alive &&
             source.equips.weapon?.name === 'green_dragon_blade' &&
             !hasKongchengImmunity(target) &&
-            source.hand.some(
+            playableCards(source).some(
               (c) => canRespondWithCard(source, c, 'sha', ctx.state).valid
             )
           ) {
@@ -1855,6 +1022,8 @@ function advanceEngine(ctx: EngineStepContext): void {
           Boolean(top.isHpLoss) ||
           Boolean(source && hasHero(source, 'zhangchunhua'));
 
+        if (!isHpLoss && offerIce(ctx.state, top, source, target)) break;
+
         // Xiao Qiao Tianxiang before taking actual damage
         if (!isHpLoss && !top.triedTianxiang && hasHero(target, 'xiaoqiao')) {
           top.triedTianxiang = true;
@@ -1892,6 +1061,10 @@ function advanceEngine(ctx: EngineStepContext): void {
           );
         }
 
+        if (!isHpLoss) {
+          dmg = modifyDamage(ctx, top, source, target, dmg);
+          if (dmg <= 0) break;
+        }
         if (
           !isHpLoss && !top.ignoreArmor &&
           target.equips.armor?.name === 'silver_lion' &&
@@ -1940,6 +1113,14 @@ function advanceEngine(ctx: EngineStepContext): void {
             'danger'
           );
         }
+
+        if (isHpLoss) onLoss(ctx, target);
+        else {
+          spreadDamage(ctx, target, top, dmg);
+          ctx.state.stack.push({ type: 'AFTER_HIT', sourceId: top.sourceId, targetId: target.id,
+            amount: dmg, isSha: !!top.isShaHit, element: top.element });
+        }
+        rescueSelf(ctx, target);
 
         // Bonus draws from Xueji / Tianxiang if target survives (or after rescue)
         if (!isHpLoss) {
@@ -1996,7 +1177,7 @@ function advanceEngine(ctx: EngineStepContext): void {
           const needed = savior.id === dying.id ? 'tao_or_jiu' : 'tao';
           if (
             savior.alive &&
-            savior.hand.some(
+            playableCards(savior).some(
               (c) => canRespondWithCard(savior, c, needed, ctx.state).valid
             )
           ) {
@@ -2256,12 +1437,16 @@ function copyForStep(prev: GameState): GameState {
     players: prev.players.map((p) => ({
       ...p,
       hand: p.hand.map(copyCard),
+      stored: p.stored.map(copyCard),
+      stars: p.stars.map(copyCard),
+      turnUses: { ...p.turnUses },
       judges: p.judges.map(copyCard),
       equips: {
         weapon: copySlot(p.equips.weapon),
         armor: copySlot(p.equips.armor),
         plusHorse: copySlot(p.equips.plusHorse),
         minusHorse: copySlot(p.equips.minusHorse),
+        treasure: copySlot(p.equips.treasure ?? null),
       },
     })),
     drawPile: prev.drawPile.map(copyCard),
@@ -2290,6 +1475,14 @@ export function applyAction(
   }
 
   const actor = getPlayer(state, action.playerId);
+
+  if (action.type === 'USE_TECHNIQUE' || action.type === 'CHOOSE') {
+    const accepted = action.type === 'USE_TECHNIQUE'
+      ? useTechnique(ctx, actor, action)
+      : prompt.type === 'CHOOSE_CARDS' && choose(ctx, actor, prompt, action.ids);
+    if (accepted) advanceEngine(ctx);
+    return { state, events: ctx.events };
+  }
 
   // Validate the entire selection before moving a single card. An invalid
   // second ID must not leave a hand partially consumed or reorder its cards.
@@ -2533,6 +1726,7 @@ export function applyAction(
             'armor',
             'plusHorse',
             'minusHorse',
+            'treasure',
           ];
           for (const s of slots) {
             if (actor.equips[s]?.id === action.cardIds[0]) {
@@ -2584,27 +1778,31 @@ export function applyAction(
     }
 
     if (action.type === 'USE_CARD') {
-      const cardIdx = actor.hand.findIndex((c) => c.id === action.cardId);
-      if (cardIdx === -1) return { state, events: [] };
-      const card = actor.hand[cardIdx];
+      const card = playableCards(actor).find(c => c.id === action.cardId);
+      if (!card) return { state, events: [] };
       const effectiveName = action.asCardName ?? card.name;
-      const check = getLegalTargetsForCard(
-        state,
-        actor.id,
-        card,
-        action.asCardName
-      );
-      if (!check.playable) return { state, events: [] };
+      const check = getLegalTargetsForCard(state, actor.id, card, effectiveName);
+      const ids = action.targetIds ?? [];
+      if (!check.playable || new Set(ids).size !== ids.length ||
+          ids.length > maxTargets(actor, card, effectiveName)) return { state, events: [] };
+      if (effectiveName === 'jiedao') {
+        if (ids.length !== 2 || !check.validTargetIds.includes(ids[0]) ||
+            !forcedTargets(state, ids[0]).includes(ids[1])) return { state, events: [] };
+      } else if ((check.requiresTarget && !ids.length && effectiveName !== 'tiesuo') ||
+                 ids.some(id => !check.validTargetIds.includes(id))) return { state, events: [] };
 
-      const targetId = action.targetIds?.[0];
-      if (check.requiresTarget) {
-        if (!targetId || !check.validTargetIds.includes(targetId)) {
-          return { state, events: [] };
-        }
-      }
-
-      actor.hand.splice(cardIdx, 1);
+      const targetId = effectiveName === 'shandian' ? actor.id : ids[0];
+      takeCard(actor, card.id);
       state.prompt = null;
+      if (effectiveName === 'tiesuo' && !ids.length) {
+        pushToDiscard(state, card);
+        drawCards(ctx, actor, 1);
+        emitShowcase(ctx, actor, card, '重铸', 'tiesuo', 'hand');
+        emitLog(ctx, getHeroName(actor) + '重铸【铁索连环】，摸一张牌。');
+        advanceEngine(ctx);
+        return { state, events: ctx.events };
+      }
+      if (!isShaCard(effectiveName)) onPlay(ctx, actor, effectiveName, card);
 
       if (effectiveName !== card.name) {
         if (hasHero(actor, 'zhaoyun') && effectiveName === 'sha') {
@@ -2616,6 +1814,9 @@ export function applyAction(
             `${getHeroName(actor)} 发动【国色】，以方片牌化为【乐不思蜀】！`,
             'highlight'
           );
+        } else {
+          const conversion = conversionsFor(actor, card).find(o => o.name === effectiveName);
+          if (conversion) onConvert(ctx, actor, conversion.skill);
         }
       }
 
@@ -2648,7 +1849,7 @@ export function applyAction(
           ctx,
           actor,
           card,
-          `${CARD_META[effectiveName].title} → ${getHeroName(target)}`
+          `${CARD_META[effectiveName].title} → ${getHeroName(target)}`, effectiveName
         );
         emitVfx(ctx, actor.id, target.id, 'trick');
         emitLog(
@@ -2668,52 +1869,17 @@ export function applyAction(
       }
 
       if (isShaCard(effectiveName) && targetId) {
-        const target = getPlayer(state, targetId);
-        actor.shaUsedCount += 1;
-        const dmg = actor.jiuActive ? 2 : 1;
-        actor.jiuActive = false;
-        const elem: DamageElement =
-          CARD_META[effectiveName].element ?? 'normal';
-        const shansNeeded = hasHero(actor, 'lubu') ? 2 : 1;
-        const ignoreArmor = actor.equips.weapon?.name === 'qinggang_sword';
-
-        adjustHostility(state, actor.id, target.id, 'attack');
-        if (hasHero(actor, 'lubu')) {
-          emitCutin(ctx, actor, 'wushuang', true);
-        }
-
-        emitVfx(ctx, actor.id, target.id, strikeStyle(actor, elem));
-        emitShowcase(
-          ctx,
-          actor,
-          card,
-          `${CARD_META[effectiveName].title} → ${getHeroName(target)}`,
-          effectiveName
-        );
-        emitLog(
-          ctx,
-          `${getHeroName(actor)} 对 ${getHeroName(target)} 出【${CARD_META[effectiveName].title}】${dmg > 1 ? '（酒助锋芒，伤害+1）' : ''}！`,
-          'danger'
-        );
-
-        state.stack.push({
-          type: 'RESOLVE_SHA',
-          sourceId: actor.id,
-          targetId: target.id,
-          shaCard: card,
-          virtualName: effectiveName,
-          element: elem,
-          damageAmount: dmg,
-          shansNeeded,
-          shansProvided: 0,
-          ignoreArmor,
-          triedLiuli: false,
-          triedEightTrigrams: false,
-          triedHujia: false,
-          hujiaCandidates: [],
-        });
+        const ordered = getOtherAlivePlayersInOrder(state, actor.id).filter(p => ids.includes(p.id)).map(p => p.id);
+        attack(ctx, actor, card, effectiveName, ordered);
         advanceEngine(ctx);
-        return { state: ctx.state, events: ctx.events };
+        return { state, events: ctx.events };
+      }
+
+      if (effectiveName === 'huogong' || effectiveName === 'wugu' ||
+          effectiveName === 'tiesuo' || effectiveName === 'jiedao') {
+        useCampaignTrick(ctx, actor, card, effectiveName, ids);
+        advanceEngine(ctx);
+        return { state, events: ctx.events };
       }
 
       if (effectiveName === 'tao') {
@@ -2766,7 +1932,7 @@ export function applyAction(
           ctx,
           actor,
           card,
-          `${CARD_META[effectiveName].title} → ${getHeroName(target)}`
+          `${CARD_META[effectiveName].title} → ${getHeroName(target)}`, effectiveName
         );
         emitVfx(
           ctx,
@@ -2900,6 +2066,7 @@ export function applyAction(
         amount: top.amount,
         element: top.element,
         causeCard: top.causeCard,
+        propagated: dmgFrame?.type === 'RESOLVE_DAMAGE' && dmgFrame.propagated,
         tianxiangBonusDraw: true,
       });
     }
@@ -2955,15 +2122,20 @@ export function applyAction(
       return { state: ctx.state, events: ctx.events };
     }
 
+    if (action.withCardId && (!action.cardId || prompt.needed !== 'sha')) return { state, events: [] };
     if (action.cardId) {
-      const idx = actor.hand.findIndex((c) => c.id === action.cardId);
-      if (idx === -1) return { state, events: [] };
-      const card = actor.hand[idx];
-      const check = canRespondWithCard(actor, card, prompt.needed, state);
+      const card = playableCards(actor).find(c => c.id === action.cardId);
+      if (!card) return { state, events: [] };
+      const spear = action.withCardId ? spearCards(actor, card.id, action.withCardId) : undefined;
+      if (action.withCardId && !spear) return { state, events: [] };
+      const check = spear ? { valid: true, conversionSkill: undefined } :
+        canRespondWithCard(actor, card, prompt.needed, state);
       if (!check.valid) return { state, events: [] };
-
-      actor.hand.splice(idx, 1);
-      pushToDiscard(state, card);
+      pushToDiscard(state, takeCard(actor, card.id));
+      if (spear) {
+        pushToDiscard(state, takeCard(actor, spear.second.id));
+        showSpear(ctx, actor, card, spear.second);
+      }
       state.prompt = null;
 
       if (check.conversionSkill === 'longdan') {
@@ -2986,17 +2158,17 @@ export function applyAction(
           `${getHeroName(actor)} 发动【急救】，以红牌 ${cardLabel(card)} 化为【桃】施救！`,
           'heal'
         );
-      }
+      } else if (check.conversionSkill) onConvert(ctx, actor, check.conversionSkill);
 
       if (top.type === 'ASK_WUXIE') {
         maybeTriggerJizhi(ctx, actor, '无懈可击');
         top.currentlyNegated = !top.currentlyNegated;
         top.askOrder = getAlivePlayersInOrder(state, actor.id)
-          .filter((p) => p.hand.some((c) => c.name === 'wuxie'))
+          .filter((p) => playableCards(p).some((c) => c.name === 'wuxie'))
           .map((p) => p.id);
         top.cursor = 0;
 
-        if (top.trickName === 'wuzhong' || top.trickName === 'taoyuan') {
+        if (top.trickName === 'wuzhong' || top.trickName === 'taoyuan' || top.trickName === 'wugu') {
           adjustHostility(
             state,
             actor.id,
@@ -3039,34 +2211,12 @@ export function applyAction(
           emitLog(ctx, `${getHeroName(actor)} 打出 ${cardLabel(card)}` +
             (remaining > 0 ? `，还需 ${remaining} 张【闪】。` : '。'));
         }
-      } else if (top.type === 'GREEN_DRAGON_CHASE') {
+      } else if (top.type === 'GREEN_DRAGON_CHASE' || top.type === 'FORCE_SHA') {
         state.stack.pop();
-        const target = getPlayer(state, top.targetId);
-        const virtualName: CardName = isShaCard(card.name) ? card.name : 'sha';
-        const elem: DamageElement = CARD_META[virtualName].element ?? 'normal';
-        emitVfx(ctx, actor.id, target.id, strikeStyle(actor, elem));
-        emitShowcase(ctx, actor, card, '青龙追杀', virtualName);
-        emitLog(
-          ctx,
-          `${getHeroName(actor)} 挥动【青龙偃月刀】，对 ${getHeroName(target)} 再追一【杀】！`,
-          'danger'
-        );
-        state.stack.push({
-          type: 'RESOLVE_SHA',
-          sourceId: actor.id,
-          targetId: target.id,
-          shaCard: card,
-          virtualName,
-          element: elem,
-          damageAmount: 1,
-          shansNeeded: hasHero(actor, 'lubu') ? 2 : 1,
-          shansProvided: 0,
-          ignoreArmor: false,
-          triedLiuli: false,
-          triedEightTrigrams: false,
-          triedHujia: false,
-          hujiaCandidates: [],
-        });
+        const targetId = top.type === 'FORCE_SHA' ? top.victimId : top.targetId;
+        if (top.type === 'GREEN_DRAGON_CHASE') emitLog(ctx, getHeroName(actor) + '发动【青龙偃月刀】追杀！', 'danger');
+        attack(ctx, actor, card, spear ? 'sha' : asAttack(card, check.conversionSkill), [targetId],
+          { forced: true, colorless: spear?.mixed });
       } else if (top.type === 'RESOLVE_AOE_STEP') {
         state.stack.pop();
         const helper = actor.id !== top.targetId;
@@ -3114,7 +2264,7 @@ export function applyAction(
           actor,
           card,
           actor.id === dying.id ? '临危自救' : `救援 ${getHeroName(dying)}`,
-          check.conversionSkill === 'jijiu' ? 'tao' : card.name
+          check.conversionSkill === 'jijiu' ? 'tao' : check.conversionSkill === 'jiuchi' ? 'jiu' : card.name
         );
         emitVfx(ctx, actor.id, dying.id, 'heal');
         dying.hp += recoverAmt;
@@ -3158,6 +2308,9 @@ export function applyAction(
           ignoreArmor: top.ignoreArmor,
         });
       }
+    } else if (top.type === 'FORCE_SHA') {
+      state.stack.pop();
+      refuseAttack(ctx, top);
     } else if (top.type === 'GREEN_DRAGON_CHASE') {
       state.stack.pop();
     } else if (top.type === 'RESOLVE_AOE_STEP' && top.hujiaCandidates[0] === actor.id) {
@@ -3233,7 +2386,7 @@ export function applyAction(
       const randIdx = Math.floor(rng() * target.hand.length);
       [extracted] = target.hand.splice(randIdx, 1);
     } else if (action.zone === 'equip') {
-      const slots: EquipSlot[] = ['weapon', 'armor', 'plusHorse', 'minusHorse'];
+      const slots: EquipSlot[] = ['weapon', 'armor', 'plusHorse', 'minusHorse', 'treasure'];
       for (const s of slots) {
         if (target.equips[s]?.id === action.cardId) {
           extracted = removeEquipSlot(target, s);

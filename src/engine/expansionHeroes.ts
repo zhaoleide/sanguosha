@@ -1,0 +1,75 @@
+import type { Faction, HeroDef, HeroId, HeroSkillDef } from './types';
+
+export function skill(id: string, name: string, description: string, quote: string, tag?: HeroSkillDef['tag']): HeroSkillDef {
+  return { id, name, description, quote, tag };
+}
+
+export function general(
+  id: HeroId, name: string, epithet: string, faction: Faction, gender: HeroDef['gender'],
+  maxHp: number, accent: string, ...skills: HeroSkillDef[]
+): HeroDef {
+  return { id, name, epithet, faction, gender, maxHp, accent, skills, portrait: '/assets/heroes/' + id + '.webp' };
+}
+
+export const EXPANSION = {
+  liubei: general('liubei', '刘备', '桃园结义', 'shu', 'male', 4, '#7bd59d',
+    skill('rende', '仁德', '出牌阶段限一次，交给一名其他角色一至三张手牌。若至少两张，你回复1点体力。', '愿以微薄之力，解诸君之困。', '主动技'),
+    skill('juyi', '聚义', '若场上有其他存活的蜀将，你的摸牌阶段多摸一张。', '同心共济，何愁汉室不兴！', '主公技')),
+  guanyu: general('guanyu', '关羽', '美髯公', 'shu', 'male', 4, '#40cca1',
+    skill('wusheng', '武圣', '可以将红色手牌当普通【杀】使用或打出。', '一刃霜寒，千军退避。', '转化技'),
+    skill('chixin', '赤心', '你的红色【杀】无视防具。', '此心如火，铁甲难当。', '锁定技')),
+  zhangfei: general('zhangfei', '张飞', '长坂雷音', 'shu', 'male', 4, '#f49d48',
+    skill('paoxiao', '咆哮', '出牌阶段使用【杀】没有次数限制。', '再放马过来！', '锁定技'),
+    skill('duanhe', '断喝', '出牌阶段使用第二张【杀】时摸两张牌。', '当阳一喝，谁敢上前！', '锁定技')),
+  machao: general('machao', '马超', '锦骑破军', 'shu', 'male', 4, '#acdffa',
+    skill('mashu', '马术', '计算与其他角色的距离时减1。', '纵骑千里，顷刻便至。', '锁定技'),
+    skill('tieji', '铁骑', '你的【杀】指定目标后判定。若为红色，此目标无法闪避。', '白马银鞍，破阵如风！', '锁定技')),
+  xingcai: general('xingcai', '星彩', '孤城飞盾', 'shu', 'female', 3, '#6ee7b7',
+    skill('hucheng', '护城', '出牌阶段限一次，弃一张手牌，令一名角色获得1点护盾。若弃黑色牌，你摸一张。', '吾盾尚在，城关无恙。', '主动技'),
+    skill('chenyi', '沉毅', '结束阶段，若已受伤且没有护盾，获得1点护盾。', '纵有千创，寸步不让。', '锁定技')),
+  simayi: general('simayi', '司马懿', '鹰视狼顾', 'wei', 'male', 3, '#b6a1f4',
+    skill('guimou', '诡谋', '出牌阶段限一次，选定一张手牌，摸一张牌后将选定的牌置于牌堆顶。', '这一步，早在局中。', '主动技'),
+    skill('fankui', '反馈', '受伤后，若伤害来源是其他角色，随机获得其一张手牌。', '此礼，老夫收下了。', '锁定技')),
+  xiahoudun: general('xiahoudun', '夏侯惇', '独目苍狼', 'wei', 'male', 4, '#60a5fa',
+    skill('ganglie', '刚烈', '每个回合首次受到他人伤害后判定。若非红桃，对来源造成1点伤害。', '这笔账，阵前便还！', '锁定技'),
+    skill('wulie', '武烈', '攻击范围增加已损失的体力值。', '浴血奋战，刀锋更长。', '锁定技')),
+  zhangliao: general('zhangliao', '张辽', '威震逍遥津', 'wei', 'male', 4, '#86abed',
+    skill('tuxi', '突袭', '出牌阶段限一次，弃一张手牌，随机获得至多两名其他角色各一张手牌。', '衔枚夜渡，直捣敌营！', '主动技'),
+    skill('zhiti', '止啼', '每回合首次以【杀】造成伤害后，若目标有手牌，随机弃置其一张手牌。', '江东诸军，闻名止步！', '锁定技')),
+  xunyu: general('xunyu', '荀彧', '王佐之才', 'wei', 'male', 3, '#a7cbff',
+    skill('quhu', '驱虎', '出牌阶段限一次，与一名体力不低于你的其他角色拼点。胜者对败者造成1点伤害，同点你输。', '两虎相争，胜负已分。', '主动技'),
+    skill('jieming', '节命', '受伤后，将手牌补至体力上限，至多补至五张。', '寸心所系，唯此汉室。', '锁定技')),
+  caojie: general('caojie', '曹节', '金印丹心', 'wei', 'female', 3, '#8aaff8',
+    skill('shouxi', '守玺', '首次濒死时，弃置判定区所有牌，将体力回复至2点。', '汉玺在此，谁敢擅取！', '限定技'),
+    skill('huimin', '惠民', '出牌阶段限一次，弃一张手牌，令一名已受伤的其他角色回复1点体力，然后你摸一张牌。', '百姓何辜，当解其难。', '主动技')),
+  sunce: general('sunce', '孙策', '江东小霸王', 'wu', 'male', 4, '#ff826a',
+    skill('jiang', '激昂', '出牌阶段首次使用红色【杀】或【决斗】时摸一张牌。', '江东儿郎，随我冲锋！', '锁定技'),
+    skill('hunzi', '魂姿', '准备阶段，若体力不超过2，减1点体力上限并回复1点体力。此后摸牌阶段多摸一张，出牌阶段可多用一张【杀】。', '残躯尚能定江山！', '觉醒技')),
+  ganning: general('ganning', '甘宁', '锦帆夜袭', 'wu', 'male', 4, '#e69c66',
+    skill('qixi', '奇袭', '可以将黑色手牌当【过河拆桥】使用。', '铃声起，营寨空。', '转化技'),
+    skill('jinfan', '锦帆', '出牌阶段首次使用【过河拆桥】时摸一张牌。', '劫营归来，满载而还。', '锁定技')),
+  luxun: general('luxun', '陆逊', '儒将燎原', 'wu', 'male', 3, '#ff824a',
+    skill('qianxun', '谦逊', '不能成为【顺手牵羊】和【乐不思蜀】的目标。', '虚怀静守，可避其锋。', '锁定技'),
+    skill('lianying', '连营', '每个回合第一次没有手牌时，摸两张牌。', '大营相接，后援不绝。', '锁定技')),
+  bulianshi: general('bulianshi', '步练师', '碧莲清音', 'wu', 'female', 3, '#57d6ba',
+    skill('anxu', '安恤', '出牌阶段限一次，令一名其他角色将一张随机手牌交给另一名手牌更少的角色，然后你摸一张。可以由你收牌。', '取有余，济不足。', '主动技'),
+    skill('shuyi', '淑仪', '结束阶段，若手牌数不超过体力值，摸一张牌。', '静抚一曲，可解忧思。', '锁定技')),
+  sunluban: general('sunluban', '孙鲁班', '朱阁谗影', 'wu', 'female', 3, '#f36882',
+    skill('zenyan', '谮言', '出牌阶段限一次，弃一张黑色手牌，令一名其他角色的武将技能失效，直到当前回合结束。', '一句耳语，胜过千军。', '主动技'),
+    skill('jianmei', '翦媚', '每个回合首次以【杀】命中后，若目标技能失效，摸两张牌。', '机关算尽，不过如此。', '锁定技')),
+  yuanshao: general('yuanshao', '袁绍', '四世三公', 'qun', 'male', 4, '#fbbb55',
+    skill('luanji', '乱击', '出牌阶段限一次，将两张同花色手牌当【万箭齐发】使用。', '高举强弓，遮天蔽日！', '转化技'),
+    skill('xueyi', '血裔', '每有一名其他存活的群雄武将，手牌上限增加2。', '四世公卿，自有来者。', '主公技')),
+  dongzhuo: general('dongzhuo', '董卓', '西凉暴君', 'qun', 'male', 6, '#ec8a45',
+    skill('jiuchi', '酒池', '可以将黑桃手牌当【酒】使用，濒死时也可如此自救。', '美酒满池，痛饮何妨！', '转化技'),
+    skill('benghuai', '崩坏', '结束阶段，若你的体力不是全场最低，流失1点体力。', '谁在窥伺咱家的天下？', '锁定技')),
+  zhangjiao: general('zhangjiao', '张角', '黄天雷师', 'qun', 'male', 3, '#e7c543',
+    skill('leiji', '雷击', '每个回合首次成功闪避【杀】后，对攻击者造成1点雷电伤害。', '听九天之雷！', '锁定技'),
+    skill('fulei', '符雷', '出牌阶段限一次，弃一张黑色手牌，切换一名角色的连环状态，摸一张牌。', '一纸为符，引雷入阵。', '主动技')),
+  hetaihou: general('hetaihou', '何太后', '鸩羽凤冠', 'qun', 'female', 3, '#d296fb',
+    skill('zhendu', '鸩毒', '出牌阶段限一次，弃两张手牌，令一名其他角色流失1点体力。若其仍存活，令其摸一张牌。', '此杯御赐，不可推辞。', '主动技'),
+    skill('qiluan', '戚乱', '其他角色阵亡后，你摸两张牌。', '宫闱风急，正合我意。', '锁定技')),
+  zoushi: general('zoushi', '邹氏', '绛帐迷弦', 'qun', 'female', 3, '#ed849f',
+    skill('qingcheng', '倾城', '出牌阶段限一次，弃两张同色手牌，令一名其他角色翻面。背面朝上的角色将跳过下个回合。', '一曲未尽，将军何往？', '主动技'),
+    skill('miyin', '迷音', '受到背面朝上的角色造成的伤害时，伤害减少1点。', '如梦如醉，剑也无锋。', '锁定技')),
+} as const;

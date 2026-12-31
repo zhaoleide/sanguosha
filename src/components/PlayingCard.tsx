@@ -12,23 +12,42 @@ const art: Record<CardName, [number, string]> = {
   zhuge_crossbow: [16, '出杀无限'], qinggang_sword: [17, '无视防具'], guding_blade: [18, '空手增伤'], green_dragon_blade: [19, '闪后追杀'],
   kylin_bow: [20, '射落坐骑'], eight_trigrams: [21, '红判当闪'], renwang_shield: [22, '免疫黑杀'], silver_lion: [23, '伤害至多 1'],
   jueying: [24, '防御 +1'], dilu: [25, '防御 +1'], chitu: [26, '进攻 −1'], zixing: [27, '进攻 −1'],
+  wugu: [28, '分取明牌'],
+  jiedao: [29, '出杀或交刀'],
+  huogong: [30, '同花色点燃'],
+  tiesuo: [31, '连环 · 重铸'],
+  shandian: [32, '雷伤 3'],
+  serpent_spear: [33, '两牌作杀'],
+  stone_axe: [34, '弃二强命中'],
+  sky_halberd: [35, '末杀三人'],
+  vermilion_fan: [36, '红莲火杀'],
+  twin_swords: [37, '弃牌或摸牌'],
+  ice_sword: [38, '止伤弃二'],
+  rattan: [39, '免普杀 · 惧火'],
+  dayuan: [40, '进攻 −1'],
+  zhuahuang: [41, '防御 +1'],
+  hualiu: [42, '防御 +1'],
+  wooden_ox: [43, '储牌 · 移交'],
 };
 
 const category = { basic: '基本', trick: '锦囊', delayed_trick: '延时', equip: '装备' };
 
 export function CardArt({ name }: { name: CardName }) {
-  const index = art[name][0];
-  const rows = index < 16 ? 4 : 3;
+  const [slot] = art[name];
+  const [sheet, first, rows] = slot < 16 ? ['command', 0, 4] as const
+    : slot < 28 ? ['arsenal', 16, 3] as const : ['campaign', 28, 4] as const;
+  const index = slot - first;
   return <span className="card-art" style={{
-    backgroundImage: 'url(/assets/cards/' + (rows === 4 ? 'command' : 'arsenal') + '.webp)',
+    backgroundImage: 'url(/assets/cards/' + sheet + '.webp)',
     backgroundSize: '400% ' + (rows * 100) + '%',
-    backgroundPosition: (index % 4 * 100 / 3) + '% ' + (Math.floor(index % 16 / 4) * 100 / (rows - 1)) + '%',
+    backgroundPosition: (index % 4 * 100 / 3) + '% ' + (Math.floor(index / 4) * 100 / (rows - 1)) + '%',
   }} />;
 }
 
 interface Props {
   card: CardInstance;
   playable?: boolean;
+  stored?: boolean;
   selected?: boolean;
   effective?: CardName;
   conversionHint?: string;
@@ -38,7 +57,7 @@ interface Props {
   play?: string;
 }
 
-export function PlayingCard({ card, playable = true, selected, effective = card.asDelayedTrick ?? card.name,
+export function PlayingCard({ card, stored, playable = true, selected, effective = card.asDelayedTrick ?? card.name,
   conversionHint, hongyanActive, onClick, staticFace, play }: Props) {
   const open = usePanel();
   const inspect = () => open({ kind: 'card', card, effective, play });
@@ -48,18 +67,18 @@ export function PlayingCard({ card, playable = true, selected, effective = card.
   const red = isRedSuit(card.suit);
   const purpose = converted ? CARD_META[card.name].title.split(' ')[0] + ' → ' + title : art[effective][1];
   const hongyan = hongyanActive && card.suit === 'spade';
-  const label = [SUIT_LABEL[card.suit], formatRank(card.rank), CARD_META[card.name].title,
+  const label = [stored && '木牛储牌', SUIT_LABEL[card.suit], formatRank(card.rank), CARD_META[card.name].title,
     converted && '转为' + title, hongyan && '红颜视为红桃', conversionHint].filter(Boolean).join(' ');
   const body = <>
     <span className={'rank' + (red ? ' red' : '')}>{formatRank(card.rank)}<i>{SUIT_SYMBOL[card.suit]}</i></span>
-    <span className="card-category">{meta.weaponRange ? '范围 ' + meta.weaponRange : category[meta.category]}</span>
+    <span className="card-category">{stored ? '储牌' : meta.weaponRange ? '范围 ' + meta.weaponRange : category[meta.category]}</span>
     <CardArt name={effective} />
     <strong className={'card-title length-' + title.length}>{title}</strong>
     {conversionHint || hongyan
       ? <span className="conversion">{conversionHint || '红颜 ♥'}</span>
       : <span className="card-purpose" data-long={purpose.length > 8}>{purpose}</span>}
   </>;
-  return <div className={'playing-card ' + meta.category} data-card={card.name} data-card-id={card.id}
+  return <div className={'playing-card ' + meta.category} data-stored={stored} data-card={card.name} data-card-id={card.id}
     data-selected={!!selected} data-effective={effective} data-converted={converted}
     data-disabled={!playable} data-element={meta.element}>
     {staticFace ? <div className="card-paper">{body}</div> :

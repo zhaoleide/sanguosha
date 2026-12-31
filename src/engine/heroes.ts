@@ -1,9 +1,19 @@
+import { EXPANSION } from './expansionHeroes';
+import { MYTHS } from './myths';
 import { Faction, HeroDef, HeroId, RoleId } from './types';
 
 export const FACTION_META: Record<
   Faction,
   { label: string; color: string; bgTint: string; borderTint: string }
 > = {
+  shen: {
+    label: '神', color: '#ffdc87',
+    bgTint: 'rgba(255, 191, 66, 0.24)', borderTint: 'rgba(255, 216, 124, 0.8)',
+  },
+  mo: {
+    label: '魔', color: '#f794ce',
+    bgTint: 'rgba(192, 21, 93, 0.26)', borderTint: 'rgba(245, 74, 167, 0.78)',
+  },
   wei: {
     label: '魏',
     color: '#60a5fa',
@@ -564,6 +574,12 @@ export const HEROES: Record<HeroId, HeroDef> = {
       },
     ],
   },
+  ...EXPANSION,
+  ...MYTHS,
 };
 
 export const HERO_LIST: HeroDef[] = Object.values(HEROES);
+
+export function baseHero(id: HeroId): HeroId {
+  return id.replace(/^(shen|mo)_/, '') as HeroId;
+}

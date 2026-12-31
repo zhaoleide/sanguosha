@@ -3,6 +3,8 @@
 @import "./styles/cards.css";
 @import "./styles/dialogs.css";
 @import "./styles/effects.css";
+@import "./styles/skins.css";
+@import "./styles/campaign.css";
 
 @font-face {
   font-family: "Yunque Brush";
@@ -61,7 +63,7 @@ button:focus-visible, input:focus-visible + span { outline: 3px solid var(--jade
 button svg { width: 1.25em; height: 1.25em; flex-shrink: 0; stroke-width: 1.7 }
 img { display: block; max-width: 100%; user-select: none }
 h1, h2, h3 { font-family: var(--title); letter-spacing: .06em; font-weight: 700 }
-.world { height: 100vh; height: 100dvh; min-height: 500px; position: relative; isolation: isolate; display: grid; grid-template-rows: var(--header) minmax(0,1fr); overflow: hidden }
+.world { height: 100vh; height: 100dvh; min-height: 500px; position: relative; isolation: isolate; display: grid; grid-template-rows: var(--header) minmax(0,1fr); grid-template-columns: minmax(0,1fr); overflow: hidden }
 .world::before, .world::after { content: ""; z-index: -2; position: absolute; inset: 0; background: url(/assets/valley.webp) center/cover }
 .world::after { z-index: -1; background: linear-gradient(#021017a8, #0315183d 32%, #02111688 70%, #020d12e0) }
 :root[data-theme="celestial"] .world::after { background: linear-gradient(#c4e0dfc2, #e2f4e82e 40%, #f6eddb85 75%, #f5efdcda) }
@@ -106,6 +108,10 @@ h1, h2, h3 { font-family: var(--title); letter-spacing: .06em; font-weight: 700 
 @media(max-width: 525px) {
   .in-battle .brand, .in-lobby .mode { display: none }
   .topbar { padding: 0 9px }
+}
+@media(max-width: 419px) {
+  .in-battle .mode > span { display: none }
+  .in-battle .topbar { gap: 4px }
 }
 @media(max-width: 360px) {
   .topbar, .topbar nav { gap: 0 }

@@ -1,0 +1,104 @@
+.change-skin {
+  position: absolute; top: calc(4% + 46px); right: 10.36%; gap: 7px;
+  border: 1px solid #ffdf99; border-radius: 3px; padding: 7px 12px;
+  background: linear-gradient(115deg, #e7b15f, #ffe6ad 50%, #dba467);
+  box-shadow: inset 0 0 0 2px #95562257, 0 3px 10px #12090066;
+  color: #442705; font-size: 13px; font-weight: bold;
+}
+.change-skin:hover { filter: brightness(1.1); transform: translateY(-1px) }
+.inspect-stats { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px }
+.inspect-stats .secondary { margin-left: auto; order: 1; padding: 6px 12px; min-height: 34px }
+
+.dialog.wardrobe { width: min(96vw, 1250px); overflow: hidden }
+.wardrobe .dialog-body { padding: 0 }
+.wardrobe .dialog-title { margin: 0; padding: 8px 20px; height: 60px }
+.wardrobe .dialog-title h2 { font: bold clamp(19px,2vw,27px) var(--title) }
+.skin-layout { display: grid; grid-template-columns: minmax(0,1fr) clamp(320px,31vw,400px); height: min(79dvh,calc(100dvh - 104px),840px) }
+.skin-preview { touch-action: pan-y pinch-zoom; position: relative; isolation: isolate; overflow: hidden; background: #071116; min-height: 0 }
+.skin-haze, .skin-art { position: absolute; inset: 0; width: 100%; height: 100% }
+.skin-haze { opacity: .45; object-fit: cover; filter: blur(32px); transform: scale(1.18) }
+.skin-art { object-fit: contain; animation: appear .25s ease-out }
+.skin-preview > button {
+  position: absolute; top: 50%; transform: translateY(-50%); left: 12px;
+  border: 1px solid #ffdd9b88; color: #ffe0a5; width: 38px; height: 48px;
+  border-radius: 4px; background: #07151b94; font-size: 21px;
+}
+.skin-preview > button:last-of-type { left: auto; right: 12px }
+.skin-preview > button:hover { border-color: #ffdc96; background: #06151ad6 }
+.skin-menu { display: flex; flex-direction: column; justify-content: center; min-height: 0; padding: 4% 6%; gap: clamp(10px,2.6dvh,28px); border-left: 1px solid var(--trim) }
+.skin-heading, .skin-actions { display: flex; align-items: center; gap: 12px }
+.skin-heading span { font: 15px Georgia,serif; letter-spacing: .1em; color: var(--muted) }
+.wardrobe .skin-heading h3 { margin: 0; letter-spacing: .1em; font: bold clamp(22px,2vw,30px) var(--title) }
+.skin-list {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; min-height: 0;
+  overflow: auto; margin: -4px; padding: 4px; grid-auto-rows: minmax(84px,1fr);
+}
+.skin-list button {
+  position: relative; display: block; overflow: hidden; border: 1px solid var(--trim);
+  background: #07151b; border-radius: 3px 12px 3px 3px; aspect-ratio: 1.06; width: 100%; max-height: 100%;
+}
+.skin-list img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 34% }
+.skin-list span {
+  position: absolute; inset: auto 0 0; padding: 22px 0 6px;
+  background: linear-gradient(transparent,#031116e8); color: #fff6da;
+  font: bold 16px var(--title); letter-spacing: .08em; text-shadow: 0 1px 5px #000;
+}
+.skin-list i { position: absolute; top: 0; right: 0; background: #ffdc96; color: #452506; padding: 2px; border-bottom-left-radius: 8px; display: flex; font-size: 13px }
+.skin-list button:hover, .skin-list button[aria-pressed=true] { border-color: var(--gold) }
+.skin-list button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--gold), 0 0 14px var(--trim) }
+.skin-list button[aria-pressed=true] span { color: #ffe099 }
+.skin-menu [role=alert] { font-size: 13px; color: var(--danger) }
+.skin-actions .gold { flex: 1; padding-inline: 6px }
+.skin-actions .secondary { padding-inline: 12px }
+@media(max-width:1090px) { .change-skin { right: 8.2% } }
+@media(max-width:950px) and (orientation:portrait), (max-width:525px), (max-width:700px) and (min-height:541px) {
+  .change-skin { top: 53px; right: 14px; padding: 6px 8px; font-size: 12px }
+}
+@media(max-width:760px) and (orientation:portrait), (max-width:525px) {
+  .wardrobe .dialog-title { height: 48px; padding: 4px 14px }
+  .skin-layout { grid-template-columns: 1fr; grid-template-rows: minmax(0,1fr) auto; height: calc(100dvh - 90px) }
+  .skin-menu { gap: 10px; padding: 10px 14px 14px; border-left: none; border-top: 1px solid var(--trim); min-width: 0 }
+  .skin-list { grid-template-columns: repeat(3,minmax(0,1fr)); grid-auto-rows: clamp(58px,10dvh,100px); max-height: calc(20dvh + 18px); gap: 7px }
+  .skin-list button { height: 100%; aspect-ratio: auto }
+  .skin-list span { font-size: 13px; padding-bottom: 3px }
+  .skin-list i { font-size: 10px }
+  .wardrobe .skin-heading h3 { font-size: 19px }
+  .skin-preview > button { left: 6px; width: 32px; height: 42px }
+  .skin-preview > button:last-of-type { right: 6px }
+}
+@media(min-width:526px) and (max-height:540px) {
+  .change-skin { top: calc(4% + 33px); padding: 4px 6px; font-size: 11px }
+  .skin-layout { grid-template-columns: minmax(0,1fr) min(46vw,355px); height: calc(100dvh - 83px) }
+  .wardrobe .dialog-title { height: 42px; padding: 2px 14px }
+  .skin-menu { padding: 8px 12px; gap: 8px }
+  .skin-list { grid-template-columns: repeat(3,minmax(0,1fr)); grid-auto-rows: minmax(56px,1fr); gap: 6px }
+  .skin-list span { font-size: 12px; padding-bottom: 2px }
+  .skin-list i { font-size: 10px }
+  .skin-actions { font-size: 13px; gap: 5px }
+  .skin-actions button { padding: 5px; min-height: 32px }
+  .wardrobe .skin-heading h3 { font-size: 18px }
+}
+
+.detail-art { position: relative }
+.detail-art .living-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
+.living-art { pointer-events: none }
+.living-art[data-ready=false] { visibility: hidden }
+.change-skin small, .skin-list small {
+  position: absolute; top: 0; left: 0; font: bold 12px/1.5 var(--serif);
+  letter-spacing: .05em; padding: 1px 6px; color: #ffebbf; background: linear-gradient(115deg,#731028,#b82f39);
+  border: 1px solid #f5c883; border-radius: 2px 2px 8px 2px;
+}
+.change-skin small { left: auto; right: -10px; top: -10px; font-size: 10px; padding: 0 4px }
+.motion-controls {
+  position: absolute; bottom: 12px; left: 12px; display: flex; gap: 8px;
+  color: #ffe7b5; font-size: 14px;
+}
+.motion-controls button, .motion-controls span {
+  border: 1px solid #ffdd9baa; background: #07141bca; padding: 7px 12px; border-radius: 5px;
+}
+.motion-controls button:hover { color: white; border-color: #ffdb95; background: #571c24eb }
+@media (max-width: 760px), (max-height: 540px) {
+  .skin-list small { font-size: 10px; padding: 0 4px }
+  .motion-controls { bottom: 6px; left: 7px; font-size: 12px }
+  .motion-controls button { padding: 6px 9px }
+}

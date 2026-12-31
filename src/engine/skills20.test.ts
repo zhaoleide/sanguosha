@@ -36,7 +36,7 @@ function makeSeededRng(seed: number): () => number {
  */
 function collectAllCards(state: GameState): CardInstance[] {
   const all: CardInstance[] = [...state.drawPile, ...state.discardPile];
-  const slots: EquipSlot[] = ['weapon', 'armor', 'plusHorse', 'minusHorse'];
+  const slots: EquipSlot[] = ['weapon', 'armor', 'plusHorse', 'minusHorse', 'treasure'];
 
   for (const c of state.drawPile) {
     expect(c.asDelayedTrick).toBeUndefined();
@@ -46,7 +46,7 @@ function collectAllCards(state: GameState): CardInstance[] {
   }
 
   for (const p of state.players) {
-    for (const c of p.hand) {
+    for (const c of [...p.hand, ...p.stars, ...p.stored]) {
       expect(c.asDelayedTrick).toBeUndefined();
       all.push(c);
     }
@@ -126,6 +126,9 @@ function setupTable(
     p.alive = true;
     p.skillsLost = false;
     p.hand = [];
+    p.stars = [];
+    p.stored = [];
+    p.turnUses = {};
     p.judges = [];
     for (const s of slots) {
       p.equips[s] = null;
@@ -316,7 +319,11 @@ describe('20-Hero Deep Skill Rules, Identity Boundaries & 109-Card Conservation'
       assertCardConservation(saved.state);
       const lost = applyAction(redirected.state, { type: 'RESPOND_CARD', playerId: last.id, cardId: null });
       expect(lost.state.winner?.winningTeam).toBe('rebel');
-      expect(lost.state.players[2].hand).toEqual([peach]);
+      expect(redirected.state.players[2].hand).toEqual([peach]);
+      expect(lost.state.players[2].hand).toEqual([]);
+      expect(lost.state.discardPile).toContainEqual(peach);
+      expect(lost.state.drawPile).toEqual(redirected.state.drawPile);
+      expect(lost.state.logs.some(log => log.text.includes('天香】余韵'))).toBe(false);
       assertCardConservation(lost.state);
     });
 
@@ -370,7 +377,7 @@ describe('20-Hero Deep Skill Rules, Identity Boundaries & 109-Card Conservation'
   });
 
   describe('Deck & 20-Hero Initialization Conservation', () => {
-    it('builds exact 109 unique cards and conserves 109 cards across all 20 starting heroes (including Luoshen & Guanxing monarchs)', () => {
+    it('builds exact 109 unique cards and conserves 109 cards across all 52 starting heroes (including Luoshen & Guanxing monarchs)', () => {
       const deck = buildDeck(makeSeededRng(1));
       expect(deck.length).toBe(109);
       expect(new Set(deck.map((c) => c.id)).size).toBe(109);
@@ -2268,7 +2275,7 @@ describe('20-Hero Deep Skill Rules, Identity Boundaries & 109-Card Conservation'
       assertCardConservation(state);
     });
 
-    it('主公误杀忠臣惩罚：主公立即弃光全部手牌与四槽位装备且总牌数恒为 109', () => {
+    it('主公误杀忠臣惩罚：主公立即弃光全部手牌与所有装备且总牌数恒为 109', () => {
       let state = setupTable(
         [
           { heroId: 'caocao', role: 'monarch', hp: 5, maxHp: 5 },
@@ -2324,6 +2331,7 @@ describe('20-Hero Deep Skill Rules, Identity Boundaries & 109-Card Conservation'
         armor: null,
         plusHorse: null,
         minusHorse: null,
+        treasure: null,
       });
       for (const lost of [h1, h2, w, a, pH, mH]) {
         expect(state.discardPile.some((c) => c.id === lost.id)).toBe(true);

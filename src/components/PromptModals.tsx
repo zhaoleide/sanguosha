@@ -1,11 +1,15 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, ScrollText } from 'lucide-react';
+import { ChevronLeft, ChevronRight, ScrollText, Shirt } from 'lucide-react';
 import { CARD_META, SUIT_LABEL, SUIT_SYMBOL, isRedSuit } from '../engine/cards';
-import { getHeroName, getPlayer, getAttackRange, getHandLimit } from '../engine/gameEngine';
+import { getHeroName, getPlayer, getAttackRange, getHandLimit, hasKongchengImmunity } from '../engine/gameEngine';
 import { HEROES, ROLE_META, FACTION_META } from '../engine/heroes';
 import type { CardInstance, GameAction, GameState, Suit } from '../engine/types';
 import { CardArt, PlayingCard } from './PlayingCard';
-import { Dialog, face, Panel, SkillList, usePanel } from './Shared';
+import { Dialog, Panel, SkillList, usePanel } from './Shared';
+import { useSkins } from '../skins/SkinProvider';
+import { Portrait } from './Portrait';
+import { CardChoice } from './CampaignActions';
+import { Wardrobe } from './Wardrobe';
 
 interface Props {
   state: GameState;
@@ -15,6 +19,7 @@ interface Props {
 }
 
 function Guanxing({ cards, submit }: { cards: CardInstance[]; submit: (a: string[], b: string[]) => void }) {
+  const skin = useSkins().current('zhugeliang');
   const [groups, setGroups] = useState([cards, [] as CardInstance[]]);
   function move(row: number, index: number, by: number) {
     const rows = groups.map(r => r.slice());
@@ -23,7 +28,7 @@ function Guanxing({ cards, submit }: { cards: CardInstance[]; submit: (a: string
     else rows[1 - row].push(card);
     setGroups(rows);
   }
-  return <Dialog title="观星" className="guanxing" skill="guanxing">
+  return <Dialog title="观星" className="guanxing" skill="guanxing" art={skin}>
     <p>点牌移到另一行，用左右箭头调整顺序。牌堆顶最左侧的牌最先使用。</p>
     {groups.map((line, row) => <div key={row} className="arrange-row">
       <h3>{row ? '牌堆底' : '牌堆顶'} · {line.length}</h3>
@@ -44,6 +49,7 @@ function Guanxing({ cards, submit }: { cards: CardInstance[]; submit: (a: string
 }
 
 function Yiji({ state, limit, onDispatch }: Pick<Props, 'state' | 'onDispatch'> & { limit: number }) {
+  const { current } = useSkins();
   const [ids, setIds] = useState<string[]>([]);
   const [recipient, choose] = useState<string | null>(null);
   const you = state.players[0];
@@ -58,7 +64,7 @@ function Yiji({ state, limit, onDispatch }: Pick<Props, 'state' | 'onDispatch'> 
     </div>
     <div className="recipients">{state.players.filter(p => p.alive && !p.isHuman).map(p =>
       <button className="secondary" key={p.id} onClick={() => choose(p.id)} aria-pressed={recipient === p.id}>
-        <img alt="" src={face(p.heroId)} />{getHeroName(p)}<small>{p.hp}/{p.maxHp}</small>
+        <img alt="" src={current(p.heroId).face} />{getHeroName(p)}<small>{p.hp}/{p.maxHp}</small>
       </button>)}</div>
     <footer>
       <button className="secondary" onClick={() => give(null)}>自己保留</button>
@@ -68,6 +74,7 @@ function Yiji({ state, limit, onDispatch }: Pick<Props, 'state' | 'onDispatch'> 
 }
 
 export function PromptModals({ state, onDispatch, onRematch, onBackToLobby }: Props) {
+  const { current } = useSkins();
   const { prompt, winner, players } = state;
   const open = usePanel();
   const playerId = players[0].id;
@@ -75,8 +82,8 @@ export function PromptModals({ state, onDispatch, onRematch, onBackToLobby }: Pr
     const won = winner.winnerIds.includes(playerId);
     return <Dialog title={won ? '此战告捷' : '惜败沙场'} className={'verdict ' + (won ? 'won' : '')}>
       <p>{winner.summary} · 第 {state.round} 轮</p>
-      <div className="final-lineup">{players.map(p => <div key={p.id} data-won={winner.winnerIds.includes(p.id)}>
-        <img src={face(p.heroId)} alt="" />
+      <div className="final-lineup" data-count={players.length}>{players.map(p => <div key={p.id} data-won={winner.winnerIds.includes(p.id)}>
+        <img src={current(p.heroId).face} alt="" />
         <strong>{getHeroName(p)}{p.isHuman && ' · 你'}</strong>
         <span>{ROLE_META[p.role].label}</span><small>{p.alive ? '存活' : '阵亡'}</small>
       </div>)}</div>
@@ -89,6 +96,8 @@ export function PromptModals({ state, onDispatch, onRematch, onBackToLobby }: Pr
   }
   if (!prompt || prompt.playerId !== playerId) return null;
   switch (prompt.type) {
+    case 'CHOOSE_CARDS':
+      return <CardChoice key={prompt.reason} prompt={prompt} dispatch={onDispatch} player={players[0]} />;
     case 'GUANXING_ARRANGE':
       return <Guanxing cards={prompt.cards} submit={(topCardIds, bottomCardIds) =>
         onDispatch({ type: 'SUBMIT_GUANXING', playerId, topCardIds, bottomCardIds })} />;
@@ -120,12 +129,21 @@ function Rules({ close }: { close: () => void }) {
     <div className="segments">{['身份与玩法', '基本牌', '锦囊', '装备'].map((t, i) =>
       <button key={i} aria-pressed={tab === i} onClick={() => select(i)}>{t}</button>)}</div>
     {!tab ? <>
-      <p>五人身份局，主公先行。主公明牌，其余身份在阵亡时揭晓。点击对手的「？」可以给自己标记推测的身份。</p>
-      {Object.values(ROLE_META).map(r => <p key={r.short}><b>{r.label}{r.short === '反' ? ' × 2' : ''}</b>　{r.goal}</p>)}
+      <p>五人局一主、一忠、两反、一内。八人局一主、两忠、四反、一内。主公先行。主公明牌，其余身份在阵亡时揭晓。点击对手的「？」可以给自己标记推测的身份。</p>
+      {Object.values(ROLE_META).map(r => <p key={r.short}><b>{r.label}</b>　{r.goal}</p>)}
+      <h3>牌组与武将</h3>
+      <p>经典牌组有 109 张。扩展牌组有 161 张，加入火攻、铁索连环、闪电等锦囊及新装备。两种牌组均可在五人或八人场中使用。</p>
+      <p>选将时可切换本体、神将和魔将，三种形态各有体力和技能。同一局中，每位人物只出现一种形态。换肤保留该形态的技能。</p>
       <h3>一回合怎么玩</h3>
       <p>准备、判定、摸牌后进入出牌阶段。点击可用牌，按提示选择高亮目标。无需目标的牌会立即打出。响应时点牌即可打出，牌角的信息按钮可以查看用途。</p>
       <p>每回合通常可以出一张杀。相邻距离为 1，出杀距离受武器、坐骑和技能影响。点结束出牌后，按提示弃至手牌上限。濒死时可用桃救援，自己还可用酒。</p>
       <p>主公击杀忠臣会失去全部手牌和装备。你阵亡后可以旁观或快进至结算。</p>
+      <h3>状态与结算</h3>
+      <p><b>连环</b>　火焰、雷电伤害会解除连环，并向其余连环角色依次传导同等伤害。每人单独结算防具、减伤和濒死救援。体力流失不会传导。</p>
+      <p><b>拼点</b>　双方各选一张手牌，同时亮出。A 最小、K 最大，同点由发起方输，两张牌都进入弃牌堆。</p>
+      <p><b>翻面</b>　背面朝上的武将跳过下一回合并翻回正面。再次翻面能提前解除。被封的技能在本回合结束后恢复。</p>
+      <p><b>护盾</b>　每点抵消一次伤害中的 1 点，不能阻挡体力流失。已有护盾时不能叠加。</p>
+      <p><b>标记与储牌</b>　战意和星数显示在头像旁。木牛流马的储牌标有「储牌」，可以正常使用和打出，不计入手牌上限。点武将头像查看详情。</p>
     </> : <div className="catalog">{Object.values(CARD_META).filter(c =>
       tab === 1 ? c.category === 'basic' : tab === 2 ? c.category.includes('trick') : c.category === 'equip'
     ).map(c => <div key={c.name}>
@@ -134,7 +152,21 @@ function Rules({ close }: { close: () => void }) {
   </Dialog>;
 }
 
+function TableCards({ zone, cards }: { zone: string; cards: CardInstance[] }) {
+  const open = usePanel();
+  if (!cards.length) return null;
+  return <div className="inspect-zone">
+    <b>{zone}</b>
+    {cards.map(card => <button key={card.id} className="secondary" onClick={() => open({ kind: 'card', card })}>
+      {CARD_META[card.asDelayedTrick ?? card.name].title}
+    </button>)}
+  </div>;
+}
+
 export function Panels({ panel, state, close, leave }: { panel: Panel; state?: GameState; close: () => void; leave: () => void }) {
+  const open = usePanel();
+  const { current } = useSkins();
+  if (panel.kind === 'skins') return <Wardrobe hero={panel.heroId} close={close} />;
   if (panel.kind === 'rules') return <Rules close={close} />;
   if (panel.kind === 'log' && state) return <Dialog title="战报 · 最近行动在前" close={close} className="records">
     {state.logs.slice().reverse().map(l => <p key={l.id} className={l.tone}><small>第 {l.round} 轮</small>{l.text}</p>)}
@@ -147,11 +179,24 @@ export function Panels({ panel, state, close, leave }: { panel: Panel; state?: G
     const hero = HEROES[panel.heroId];
     const seat = state?.players.find(p => p.heroId === hero.id);
     return <Dialog title={FACTION_META[hero.faction].label + ' · ' + hero.name + '　' + hero.epithet} close={close} className="inspect-hero">
-      <img src={hero.portrait} alt={hero.name + '完整立绘'} />
+      <Portrait placement="detail" skin={current(hero.id)} alt={hero.name + '完整立绘'} />
       <div className="inspect-stats">
-        {seat ? <>体力 {seat.hp}/{seat.maxHp}　攻击范围 {getAttackRange(seat)}　手牌 {seat.hand.length}/{getHandLimit(seat)}
+        <button className="secondary" onClick={() => open({ kind: 'skins', heroId: hero.id })}><Shirt />换肤</button>
+        {seat ? <>体力 {seat.hp}/{seat.maxHp}　攻击范围 {getAttackRange(seat) >= 99 ? '无限' : getAttackRange(seat)}　手牌 {seat.hand.length}/{getHandLimit(seat, state)}
+          {seat.chained && <b>连环</b>}{seat.faceDown && <b>翻面</b>}{seat.silenced && <b>封技</b>}
+          {seat.jiuActive && <b>酒</b>}{seat.alive && hasKongchengImmunity(seat) && <b>空城</b>}
+          {!!seat.shield && <b>护盾 {seat.shield}</b>}{!!seat.stored.length && <b>储牌 {seat.stored.length}</b>}
+          {seat.awakened && <b>已觉醒</b>}{seat.limitedUsed && <b>限定技已用</b>}
+          {!!seat.stars.length && <b>星 {seat.stars.length}</b>}{!!seat.rage && <b>战意 {seat.rage}</b>}
           {seat.skillsLost && <b>　已失去武将技能</b>}</> : <>基础体力 {hero.maxHp}</>}
       </div>
+      {seat && <>
+        <TableCards zone="判定区" cards={seat.judges} />
+        <TableCards zone="装备区" cards={Object.values(seat.equips).filter((c): c is CardInstance => !!c)} />
+      </>}
+      {seat?.isHuman && !!seat.stars.length && <div className="choice-cards private-stars">
+        {seat.stars.map(c => <PlayingCard key={c.id} card={c} />)}
+      </div>}
       <SkillList hero={hero} />
     </Dialog>;
   }

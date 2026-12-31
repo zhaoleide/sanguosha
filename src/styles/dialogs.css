@@ -58,7 +58,8 @@
 .guess-suit strong { font-size: 32px; line-height: 1.12 }
 .guess-suit button:not(.icon-button):hover { transform: translateY(-4px) }
 .guanxing .dialog-body { background: radial-gradient(ellipse at 86% 0, #5f91e235, transparent 62%) }
-.guanxing .dialog-title { background: linear-gradient(90deg,var(--panel) 45%,transparent), url(/assets/heroes/zhugeliang.webp) 82% 26%/57% auto no-repeat,var(--panel); padding-block: 18px; margin: 0 -20px; padding-inline: 20px }
+.guanxing .dialog-title { padding-block: 18px; margin: 0 -20px; padding-inline: 20px }
+.guanxing .dialog-title img { position: absolute; inset: 0 0 0 auto; width: 57%; height: 100%; object-fit: cover; mask-image: linear-gradient(90deg, transparent, black 55%, transparent); z-index: -1 }
 .guanxing .dialog-title h2 { font-size: 33px; letter-spacing: .25em }
 .guanxing h3 { margin-top: 11px; font-size: 17px }
 .arrange-row { border-bottom: 1px solid var(--trim) }

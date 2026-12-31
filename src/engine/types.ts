@@ -1,4 +1,6 @@
-export type Faction = 'wei' | 'shu' | 'wu' | 'qun';
+export type Faction = 'wei' | 'shu' | 'wu' | 'qun' | 'shen' | 'mo';
+export type DeckEdition = 'classic' | 'expanded';
+export type SeatCount = 5 | 8;
 
 export type RoleId = 'monarch' | 'loyalist' | 'rebel' | 'renegade';
 
@@ -6,7 +8,7 @@ export type Suit = 'spade' | 'heart' | 'club' | 'diamond';
 
 export type CardCategory = 'basic' | 'trick' | 'delayed_trick' | 'equip';
 
-export type EquipSlot = 'weapon' | 'armor' | 'plusHorse' | 'minusHorse';
+export type EquipSlot = 'weapon' | 'armor' | 'plusHorse' | 'minusHorse' | 'treasure';
 
 export type DamageElement = 'normal' | 'fire' | 'thunder';
 
@@ -44,7 +46,24 @@ export type CardName =
   | 'jueying'
   | 'dilu'
   | 'chitu'
-  | 'zixing';
+  | 'zixing'
+  // Campaign expansion
+  | 'wugu'
+  | 'jiedao'
+  | 'huogong'
+  | 'tiesuo'
+  | 'shandian'
+  | 'serpent_spear'
+  | 'stone_axe'
+  | 'sky_halberd'
+  | 'vermilion_fan'
+  | 'twin_swords'
+  | 'ice_sword'
+  | 'rattan'
+  | 'dayuan'
+  | 'zhuahuang'
+  | 'hualiu'
+  | 'wooden_ox';
 
 export interface CardInstance {
   id: string;
@@ -91,7 +110,39 @@ export type HeroId =
   | 'diaochan'
   | 'huatuo'
   | 'caiwenji'
-  | 'lvlingqi';
+  | 'lvlingqi'
+  | 'shen_diaochan'
+  | 'mo_diaochan'
+  | 'shen_zhaoyun'
+  | 'mo_zhaoyun'
+  | 'shen_lubu'
+  | 'mo_lubu'
+  | 'shen_zhugeliang'
+  | 'mo_zhugeliang'
+  | 'shen_zhenji'
+  | 'mo_zhenji'
+  | 'shen_xiaoqiao'
+  | 'mo_xiaoqiao'
+  | 'liubei'
+  | 'guanyu'
+  | 'zhangfei'
+  | 'machao'
+  | 'simayi'
+  | 'xiahoudun'
+  | 'zhangliao'
+  | 'xunyu'
+  | 'sunce'
+  | 'ganning'
+  | 'luxun'
+  | 'yuanshao'
+  | 'dongzhuo'
+  | 'zhangjiao'
+  | 'xingcai'
+  | 'caojie'
+  | 'bulianshi'
+  | 'sunluban'
+  | 'hetaihou'
+  | 'zoushi';
 
 export type ActiveSkillId =
   | 'jieyin'
@@ -104,7 +155,7 @@ export type ActiveSkillId =
 export interface HeroSkillDef {
   id: string;
   name: string;
-  tag?: '锁定技' | '主公技' | '主动技' | '转化技';
+  tag?: '锁定技' | '主公技' | '主动技' | '转化技' | '限定技' | '觉醒技';
   description: string;
   quote: string;
 }
@@ -126,6 +177,7 @@ export interface EquipmentZone {
   armor: CardInstance | null;
   plusHorse: CardInstance | null;
   minusHorse: CardInstance | null;
+  treasure?: CardInstance | null;
 }
 
 export type TurnPhase = 'prepare' | 'judge' | 'draw' | 'play' | 'discard' | 'finish';
@@ -146,6 +198,17 @@ export interface PlayerState {
   hand: CardInstance[];
   equips: EquipmentZone;
   judges: CardInstance[];
+  chained: boolean;
+  faceDown: boolean;
+  silenced: boolean;
+  shield: number;
+  shieldOwner?: string;
+  stored: CardInstance[];
+  stars: CardInstance[];
+  rage: number;
+  awakened: boolean;
+  limitedUsed: boolean;
+  turnUses: Record<string, boolean>;
   // Per-turn flags
   shaUsedCount: number;
   extraShaAllowance: number;
@@ -165,7 +228,52 @@ export interface PlayerState {
   monarchHostility: number;
 }
 
+export type TechniqueId =
+  | 'rende' | 'hucheng' | 'guimou' | 'tuxi' | 'quhu' | 'huimin'
+  | 'anxu' | 'zenyan' | 'luanji' | 'fulei' | 'zhendu' | 'qingcheng'
+  | 'fenhui' | 'duopo' | 'nilin' | 'liubi' | 'bengshan' | 'xingpan'
+  | 'xingluo' | 'kuilei' | 'lingxi' | 'xuanchao' | 'chaoyang' | 'dieyu'
+  | 'wooden_ox' | 'serpent_spear';
+
+export type TechniqueAction = {
+  type: 'USE_TECHNIQUE';
+  playerId: string;
+  skillId: TechniqueId;
+  cardIds: string[];
+  targetIds: string[];
+};
+
+export interface ChoicePrompt {
+  type: 'CHOOSE_CARDS';
+  playerId: string;
+  reason: 'wugu' | 'reveal' | 'burn' | 'duel' | 'axe' | 'ice' | 'swords';
+  title: string;
+  promptText: string;
+  cards: CardInstance[];
+  count: number;
+  pass?: string;
+  targetId?: string;
+  revealed?: CardInstance;
+}
+
+// These continuations carry IDs, never live player objects. An action always
+// runs on an isolated copy, including when a second prompt interrupts a trick.
+export type CampaignFrame =
+  | { type: 'FEAST'; sourceId: string; trickCard: CardInstance; remaining: string[]; pool: CardInstance[] }
+  | { type: 'TRICK_PART'; sourceId: string; targetId: string; victimId?: string;
+      effect: 'wugu' | 'huogong' | 'tiesuo' | 'jiedao'; trickCard: CardInstance }
+  | { type: 'FORCE_SHA'; sourceId: string; targetId: string; victimId: string; effect: 'kuilei' | 'jiedao' }
+  | { type: 'COMPARE'; sourceId: string; targetId: string; offeredId: string; skillId: 'quhu' | 'dieyu' }
+  | { type: 'BURN'; sourceId: string; targetId: string; suit: Suit; revealed: CardInstance; trickCard: CardInstance }
+  | { type: 'AXE'; sourceId: string; targetId: string; hit: DamageFrame }
+  | { type: 'AFTER_HIT'; sourceId: string | null; targetId: string; amount: number; isSha: boolean; element: DamageElement }
+  | { type: 'BONUS_DRAW'; targetId: string; amount: number };
+
+export type DamageFrame = Extract<ResolutionFrame, { type: 'RESOLVE_DAMAGE' }>;
+export type ShaFrame = Extract<ResolutionFrame, { type: 'RESOLVE_SHA' }>;
+
 export type ResolutionFrame =
+  | CampaignFrame
   | {
       type: 'TURN_FLOW';
       playerId: string;
@@ -205,6 +313,9 @@ export type ResolutionFrame =
       shansNeeded: number;
       shansProvided: number;
       ignoreArmor: boolean;
+      targetConfirmed?: boolean;
+      unavoidable?: boolean;
+      colorless?: boolean;
       triedLiuli: boolean;
       triedEightTrigrams: boolean;
       triedHujia: boolean;
@@ -248,6 +359,8 @@ export type ResolutionFrame =
       isShaHit?: boolean;
       ignoreArmor?: boolean;
       isHpLoss?: boolean;
+      propagated?: boolean;
+      triedIce?: boolean;
       triedTianxiang?: boolean;
       tianxiangBonusDraw?: boolean;
       xuejiBonusDraw?: boolean;
@@ -290,7 +403,7 @@ export type ResolutionFrame =
       type: 'ZONE_PICK';
       actorId: string;
       targetId: string;
-      mode: 'discard' | 'steal' | 'discard_horse';
+      mode: 'discard' | 'steal' | 'discard_horse' | 'ice';
       reasonTitle: string;
     }
   | {
@@ -314,6 +427,7 @@ export type ResolutionFrame =
     };
 
 export type GamePrompt =
+  | ChoicePrompt
   | {
       type: 'PLAY_PHASE';
       playerId: string;
@@ -374,6 +488,8 @@ export type GamePrompt =
     };
 
 export type GameAction =
+  | TechniqueAction
+  | { type: 'CHOOSE'; playerId: string; ids: string[] }
   | {
       type: 'USE_CARD';
       playerId: string;
@@ -396,6 +512,7 @@ export type GameAction =
       type: 'RESPOND_CARD';
       playerId: string;
       cardId: string | null;
+      withCardId?: string;
       useEightTrigrams?: boolean;
       useHujia?: boolean;
     }
@@ -543,6 +660,7 @@ export interface GameWinner {
 }
 
 export interface GameState {
+  edition: DeckEdition;
   round: number;
   turnIndex: number;
   phase: TurnPhase;

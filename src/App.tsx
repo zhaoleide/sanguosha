@@ -8,7 +8,8 @@ import { fullscreen, Header, loadPreferences, Preferences, Settings, storageKey 
 import { Panel, PanelContext } from './components/Shared';
 import { computeAiAction } from './engine/ai';
 import { applyAction, createGame, getPlayer } from './engine/gameEngine';
-import type { GameAction, GameState, HeroId, RoleId } from './engine/types';
+import type { DeckEdition, GameAction, GameState, HeroId, RoleId, SeatCount } from './engine/types';
+import { SkinProvider } from './skins/SkinProvider';
 
 declare global {
   interface Window {
@@ -22,14 +23,17 @@ function visibleState(state: GameState) {
   const you = players[0];
   return {
     screen: 'battle', round, phase, turnIndex,
-    coordinates: '0 bottom, 1 right, 2 top right, 3 top left, 4 left',
+    edition: state.edition, seatCount: players.length,
+    coordinates: players.length === 8 ? '0 bottom, 1-2 right, 3-5 top right to left, 6-7 left' : '0 bottom, 1 right, 2 top right, 3 top left, 4 left',
     seats: players.map(p => ({
       id: p.id, hero: p.heroId, hp: p.hp, maxHp: p.maxHp, alive: p.alive,
       role: p.isHuman || p.roleRevealed || winner ? p.role : undefined,
       guessedRole: p.guessedRole, handCount: p.hand.length, equips: p.equips, judges: p.judges,
-      skillsLost: p.skillsLost, jiuActive: p.jiuActive,
+      skillsLost: p.skillsLost, jiuActive: p.jiuActive, chained: p.chained, faceDown: p.faceDown,
+      silenced: p.silenced, shield: p.shield, rage: p.rage, awakened: p.awakened,
+      storedCount: p.stored.length, starCount: p.stars.length, limitedUsed: p.limitedUsed,
     })),
-    hand: you.hand, drawCount: state.drawPile.length, discardCount: state.discardPile.length,
+    hand: you.hand, stars: you.stars, stored: you.stored, drawCount: state.drawPile.length, discardCount: state.discardPile.length,
     prompt: !prompt ? null : prompt.playerId !== you.id ? { waitingFor: prompt.playerId } :
       prompt.type === 'PICK_TARGET_CARD' ? { ...prompt, options: prompt.options.map(o => o.label) } : prompt,
     recent: state.recentShowcase.slice(-3), winner,
@@ -41,6 +45,8 @@ type Step = ReturnType<typeof applyAction>;
 export function App() {
   const [hero, setHero] = useState<HeroId>('zhaoyun');
   const [role, setRole] = useState<RoleId | 'random'>('random');
+  const [seatCount, setSeatCount] = useState<SeatCount>(5);
+  const [edition, setEdition] = useState<DeckEdition>('expanded');
   const [prefs, setPrefs] = useState(loadPreferences);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [step, setStep] = useState<Step | null>(null);
@@ -69,7 +75,7 @@ export function App() {
     const gesture = () => soundEngine.unlock();
     const keyboard = (e: KeyboardEvent) => {
       gesture();
-      if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'f') fullscreen();
+      if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !(e.target instanceof HTMLInputElement) && e.key.toLowerCase() === 'f') fullscreen();
     };
     function visibility() {
       setHidden(document.hidden);
@@ -94,13 +100,13 @@ export function App() {
 
   useEffect(() => {
     window.render_game_to_text = () => JSON.stringify({
-      ...(state ? visibleState(state) : { screen: 'lobby', hero, role }),
+      ...(state ? visibleState(state) : { screen: 'lobby', hero, role, seatCount, edition }),
       panel: panel?.kind, fast, speed: prefs.speed,
       selectedCards: [...document.querySelectorAll('.hand [data-selected="true"]')].map(el => el.getAttribute('data-card')),
       guide: document.querySelector('.guide')?.textContent,
     });
     return () => { delete window.render_game_to_text; };
-  }, [state, panel, role, hero, fast, prefs.speed]);
+  }, [state, panel, role, hero, fast, prefs.speed, seatCount, edition]);
 
   function commit(next: Step, silent = false) {
     current.current = next.state;
@@ -117,7 +123,7 @@ export function App() {
     setPanel(null);
     setMatch(n => n + 1);
     setFast(false);
-    commit(createGame({ humanHeroId: hero, preferredRole: role }));
+    commit(createGame({ humanHeroId: hero, preferredRole: role, seatCount, edition }));
   }
 
   function leave() {
@@ -168,22 +174,23 @@ export function App() {
   }, [step, state, fast, prefs.speed, panel, hidden]);
 
   const close = () => setPanel(null);
-  return <PanelContext.Provider value={setPanel}>
+  return <SkinProvider reduced={prefs.reduced}><PanelContext.Provider value={setPanel}>
     <div className={'world ' + (step ? 'in-battle' : 'in-lobby')}>
-      <Header prefs={prefs} change={change} battle={!!step} round={state?.round} />
+      <Header seatCount={seatCount} prefs={prefs} change={change} battle={!!step} round={state?.round} />
       {step ? <BattleTableScreen key={match} {...step} prefs={prefs} onDispatch={dispatch}
         onCycleGuessRole={guess} fast={fast} onFast={() => {
           soundEngine.reset();
           setStep(previous => previous && { ...previous, events: [] });
           setFast(v => !v);
         }} /> :
-        <LobbyScreen selectedHeroId={hero} preferredRole={role} onSelectHero={setHero}
+        <LobbyScreen seatCount={seatCount} edition={edition} onSeats={setSeatCount} onEdition={setEdition}
+          covered={!!panel} selectedHeroId={hero} preferredRole={role} onSelectHero={setHero}
           onSelectRole={setRole} onStartGame={start} voiceOn={prefs.sound && prefs.voices} />}
     </div>
     {state && <PromptModals key={match + '-' + state.eventSeq} state={state} onDispatch={dispatch} onRematch={start} onBackToLobby={leave} />}
     {panel && (panel.kind === 'settings' ? <Settings prefs={prefs} change={change} close={close} /> :
       <Panels panel={panel} state={state} close={close} leave={leave} />)}
-  </PanelContext.Provider>;
+  </PanelContext.Provider></SkinProvider>;
 }
 
 export default App;
