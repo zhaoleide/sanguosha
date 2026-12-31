@@ -2,7 +2,7 @@
 
 一款可在电脑或手机浏览器里游玩的三国题材单机卡牌游戏。你操作一名武将，其他席位由本地 AI 操作。
 
-GitHub Pages 部署完成后，可从[网页版入口](https://zhaoleide.github.io/sanguosha/)直接进入点将台。若首次部署尚未完成，可按下方步骤在本地游玩。
+游戏可通过 [Cloudflare Pages](docs/cloudflare-pages.md) 部署到公网。打开部署成功后显示的网页地址即可进入点将台。也可按下方步骤在本地游玩。
 
 ## 开始一局
 
@@ -30,4 +30,4 @@ pnpm build
 pnpm preview
 ```
 
-源码位于 `main`，网页文件位于 `gh-pages` 分支根目录。发布与更新方法见 [GitHub Pages 指南](docs/github-pages.md)。
+源码位于 `main`。运行 `pnpm run build:pages` 可生成 `yunque-sanguosha.zip`，在 Cloudflare Pages 中直接上传。此打包步骤需要 Python 3。另有 [GitHub Pages 备选方案](docs/github-pages.md)。
