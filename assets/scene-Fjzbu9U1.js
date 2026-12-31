@@ -1,4 +1,4 @@
-import{l as D,r as E,b as q,p as L,a as A}from"./scene-iKJn3bno.js";import"./index-Cs0iZyk_.js";const I=`
+import{l as D,r as E,b as q,p as L,a as A}from"./scene-apfRF4wX.js";import"./index-CiXqwzQL.js";const I=`
 M0 407 Q24 358 99 315 L37 307 Q86 269 171 298 Q151 276 74 277
 Q135 257 197 303 Q229 320 281 311 Q355 326 387 290
 Q426 267 470 276 Q482 243 506 218 L512 202
