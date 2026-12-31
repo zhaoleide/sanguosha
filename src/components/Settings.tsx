@@ -1,4 +1,5 @@
 import { BookOpen, FastForward, History, LogOut, Maximize, Settings2, Volume2, VolumeX } from 'lucide-react';
+import license from '../../LICENSE?raw';
 import { useSkins } from '../skins/SkinProvider';
 import { Dialog, usePanel } from './Shared';
 
@@ -74,5 +75,13 @@ export function Settings({ prefs, change, close }: ControlProps & { close: () =>
         disabled={prefs.reduced} onClick={() => setAnimate(!animate)}><i /></button>
     </div>
     {document.fullscreenEnabled && <button className="secondary" onClick={fullscreen}><Maximize size={16} />切换全屏 · F</button>}
+    <details className="game-license">
+      <summary>使用许可 · 个人免费游玩，未经授权禁止商用</summary>
+      <div className="license-text">{license.trim()}</div>
+      <div className="license-notices">
+        <a href="./THIRD_PARTY_NOTICES.txt" target="_blank" rel="noopener noreferrer">第三方软件声明</a>
+        <a href="./assets/fx/OFL.txt" target="_blank" rel="noopener noreferrer">字体许可</a>
+      </div>
+    </details>
   </Dialog>;
 }

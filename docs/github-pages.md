@@ -24,6 +24,6 @@ pnpm preview
 
 ## 更新网页
 
-构建后，将 `dist/` **里面的内容**同步到 `gh-pages` 分支根目录，再提交并推送该分支。需要保留 `.nojekyll`、`index.html`、`cloud.svg`、`assets/` 和 `THIRD_PARTY_NOTICES.txt`。更新时保留该分支的提交历史，无需合并到 `main`。
+构建后，将 `dist/` **里面的内容**同步到 `gh-pages` 分支根目录，再提交并推送该分支。需要保留 `.nojekyll`、`index.html`、`cloud.svg`、`assets/`、`LICENSE.txt`、`THIRD_PARTY_NOTICES.txt`、`404.html` 和 `_headers`。更新时保留该分支的提交历史，无需合并到 `main`。
 
 发布后可打开选将页，选择一名神魔武将，再预览貂蝉的「绯月倾城」和八人对局。若出现空白页面，先核对发布分支和目录，再检查网络面板。项目站点的资源请求应落在 `/sanguosha/assets/` 下。

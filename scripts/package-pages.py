@@ -5,7 +5,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
 ARCHIVE = ROOT / "yunque-sanguosha.zip"
-REQUIRED = {"index.html", "404.html", "_headers", "cloud.svg", "THIRD_PARTY_NOTICES.txt"}
+REQUIRED = {"index.html", "404.html", "LICENSE.txt", "_headers", "cloud.svg", "THIRD_PARTY_NOTICES.txt"}
 
 
 def package():

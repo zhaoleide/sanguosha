@@ -26,6 +26,11 @@
 .dialog footer { margin-top: 25px; display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end }
 .setting-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; gap: 5px; min-height: 52px }
 .settings .secondary { margin-top: 10px }
+.game-license { border-top: 1px solid var(--trim); margin-top: 16px; font-size: 14px; line-height: 1.8 }
+.game-license summary { color: var(--gold); padding: 12px 0 2px; cursor: pointer }
+.license-text { margin-top: 12px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text }
+.license-notices { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 16px }
+.license-notices a { color: var(--gold); text-underline-offset: .25em }
 .switch { width: 44px; height: 25px; border-radius: 15px; background: var(--wash); padding-inline: 3px; border: 1px solid var(--trim) }
 .switch i { background: var(--muted); width: 17px; height: 17px; border-radius: 50%; margin-right: auto }
 .switch[aria-checked=true] { background: #33756b }
