@@ -1,27 +1,29 @@
 # 发布到 GitHub Pages
 
-项目使用相对资源路径，支持站点根目录和项目子目录。GitHub Pages 只需托管构建好的静态文件。玩家可以通过网址打开游戏，其他座位由本地 AI 操作。
+本项目的 `main` 分支保留源码和开发文档，`gh-pages` 分支只存放构建后的网页。游戏使用相对路径加载立绘、动态贴图、音频和牌面，可以部署在项目子目录。
 
-## 构建
+## 首次启用
 
-使用当前的 Node.js LTS 和 pnpm，在仓库根目录执行以下命令。
+1. GitHub Free 个人账号需要公开仓库才能使用 Pages。公开仓库会同时公开其中的源码、资源和提交历史。
+2. 打开仓库的 **Settings → Pages → Build and deployment**，将 **Source** 设为 **Deploy from a branch**。
+3. 选择 **gh-pages** 分支和 **/ (root)** 目录，点 **Save**。不要把源码分支设为发布目录。
+4. 等待部署成功后从 **Visit site** 打开网页。该仓库默认的项目网址是 `https://zhaoleide.github.io/sanguosha/`。
+
+## 本地复验
+
+使用 Node.js 24 和 pnpm 11，在源码目录运行以下命令。
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm test
 pnpm build
+pnpm preview
 ```
 
-构建产物在 `dist/`。运行 `pnpm preview` 可在本机查看。直接双击 `dist/index.html` 时，浏览器可能拦截本地模块。
+本机预览使用终端显示的网址。浏览器直接打开 `dist/index.html` 时可能拦截本地模块。
 
-## 发布网页并让源码仓库保持私有
+## 更新网页
 
-1. 使用单独的网页仓库，将 `dist/` **里面的内容**提交到该仓库的 `main` 分支根目录。保留隐藏文件 `.nojekyll`，以及 `assets/`、`index.html`、`cloud.svg` 和 `THIRD_PARTY_NOTICES.txt`。
-2. 在网页仓库的 **Settings → Pages → Build and deployment** 中，把 **Source** 设为 **Deploy from a branch**，选择 `main` 和 `/ (root)` 后保存。
-3. 等待 Pages 部署成功，从 **Visit site** 打开网址。首次发布通常需要几分钟。确认选将、神魔原画背景、动态皮肤、卡牌和音效均可用。
+构建后，将 `dist/` **里面的内容**同步到 `gh-pages` 分支根目录，再提交并推送该分支。需要保留 `.nojekyll`、`index.html`、`cloud.svg`、`assets/` 和 `THIRD_PARTY_NOTICES.txt`。更新时保留该分支的提交历史，无需合并到 `main`。
 
-网页仓库公开后，任何人都能下载网站提供的图片、音频和编译后的 JavaScript。公开的网页无需提交 TypeScript 源码、开发文档、参考素材或源码仓库的 Git 历史。玩家导入的自选立绘只保存在浏览器内。
-
-## 更新和排查
-
-每次更新都重新构建，并用新版产物更新网页仓库的工作区，保留该仓库的 Git 历史。网页仓库根目录需要直接包含 `index.html`。项目站点的资源地址应以 `/<网页仓库名>/assets/` 开头。若网页空白，先在 Pages 设置中核对发布分支和目录，再检查开发者工具的网络面板中是否有 404。
+发布后可打开选将页，选择一名神魔武将，再预览貂蝉的「绯月倾城」和八人对局。若出现空白页面，先核对发布分支和目录，再检查网络面板。项目站点的资源请求应落在 `/sanguosha/assets/` 下。
